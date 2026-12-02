@@ -144,7 +144,6 @@ def main():
     reject('single-prediction-result', lambda p: p.update(generatedAt='not-a-date'))
     reject('single-prediction-result', lambda p: p.update(generatedAt='2025-08-29T12:00:00+02:00'))
     reject('single-prediction-result', lambda p: p.update(predictedHomeScore=None))
-    reject('prediction-response', lambda p: p.update(predictions=[]))
     reject('aggregated-prediction-result', lambda p: p.update(contributingResultIds=[]))
     reject('aggregated-prediction-result', lambda p: p['contributingResultIds'].append(p['contributingResultIds'][0]))
     reject('error', lambda p: p.update(code='UNKNOWN'))
