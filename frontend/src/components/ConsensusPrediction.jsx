@@ -57,8 +57,10 @@ export default function ConsensusPrediction({
           <span className="consensus-eyebrow">CONSENSUS PREDICTION</span>
           <div className="consensus-favored">
             <span className="consensus-pct">{favoredPct}%</span>
-            <span className="consensus-team">{favored.name}</span>
-            <span className="consensus-sub">favored to win</span>
+            <div className="consensus-who">
+              <span className="consensus-team">{favored.name}</span>
+              <span className="consensus-sub">favored to win</span>
+            </div>
           </div>
           <span className="consensus-note">
             {getConsensusNote(aggregate.aggregationStrategy)}

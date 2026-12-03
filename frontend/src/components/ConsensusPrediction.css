@@ -6,7 +6,7 @@
 
 .consensus-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
@@ -61,9 +61,13 @@
 
 .consensus-favored {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.6rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.consensus-who {
+  display: flex;
+  flex-direction: column;
 }
 
 .consensus-pct {
@@ -79,7 +83,6 @@
 }
 
 .consensus-sub {
-  flex-basis: 100%;
   color: var(--color-muted);
   font-size: 0.8rem;
 }
@@ -106,12 +109,15 @@
 .win-bar {
   display: flex;
   height: 0.75rem;
-  gap: 2px;
-  overflow: hidden;
+  gap: 3px;
+}
+
+/* Each side is its own pill. Neutral colors are used when a team has no color of its own. */
+.win-bar-a,
+.win-bar-b {
   border-radius: 9999px;
 }
 
-/* Neutral colors, used when a team has no color of its own. */
 .win-bar-a {
   background-color: #5b7db1;
 }
@@ -133,6 +139,7 @@
 
   .consensus-heading {
     flex-direction: column;
+    align-items: flex-start;
     gap: 0.5rem;
   }
 }
