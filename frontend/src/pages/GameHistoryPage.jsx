@@ -18,7 +18,7 @@ function SummaryCards({ games }) {
       <div className="panel summary-card">
         <p className="summary-label">Games reviewed</p>
         <p className="summary-value">{summary.reviewed}</p>
-        <p className="summary-hint">Completed games in this view</p>
+        <p className="summary-hint">Completed games with a consensus pick</p>
       </div>
       <div className="panel summary-card">
         <p className="summary-label">Correct consensus picks</p>

@@ -9,6 +9,7 @@ import com.ou.capstone.data.PredictionDataProvider;
 import com.ou.capstone.prediction.client.PythonPredictionClient;
 import com.ou.capstone.prediction.contract.ExecutionKind;
 import com.ou.capstone.prediction.contract.PredictionMethod;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -36,16 +37,41 @@ public class PredictionOrchestrationConfiguration {
       new PredictionInputValidator().validateSelections(selections);
       return selections;
     }
+
+    /**
+     * Consensus weight for each model that declares one. A model listed more than once must use one
+     * weight. Models without a weight are left out of the weighted consensus.
+     */
+    Map<String, Double> weightsByModelId() {
+      Map<String, Double> weights = new HashMap<>();
+      if (models != null) {
+        for (ConfiguredModel model : models) {
+          if (model.weight() == null) {
+            continue;
+          }
+          Double previous = weights.putIfAbsent(model.modelId(), model.weight());
+          if (previous != null && !previous.equals(model.weight())) {
+            throw new IllegalArgumentException(
+                "Model " + model.modelId() + " is configured with conflicting weights.");
+          }
+        }
+      }
+      return weights;
+    }
   }
 
-  /** JSON preserves model-specific numeric, boolean, array, and null values during binding. */
+  /**
+   * JSON preserves model-specific numeric, boolean, array, and null values during binding. The
+   * optional weight is the model's share of the weighted consensus, not an execution setting.
+   */
   public record ConfiguredModel(
       String modelId,
       ExecutionKind executionKind,
       String configurationJson,
       Integer seed,
       Integer trials,
-      PredictionMethod method) {
+      PredictionMethod method,
+      Double weight) {
     private ModelSelection toSelection() {
       Map<String, Object> configuration = null;
       if (configurationJson != null) {
@@ -73,5 +99,11 @@ public class PredictionOrchestrationConfiguration {
       PythonPredictionClient predictionClient,
       Properties properties) {
     return new PredictionOrchestrator(dataProvider, predictionClient, properties.toSelections());
+  }
+
+  /** Combines model results using each configured model's consensus weight. */
+  @Bean
+  public PredictionAggregator predictionAggregator(Properties properties) {
+    return new PredictionAggregator(properties.weightsByModelId());
   }
 }

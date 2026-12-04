@@ -383,10 +383,16 @@ index once, with the model ID, execution kind, and method from the Python regist
 The method is required for custom request selection: Glicko-2 uses model ID
 `glicko2` and method `GLICKO2`. Simulation entries also specify default trials.
 
-XGBoost remains opt-in. After configuring its trained artifact in Python, append
-model index 5 with `model-id=xgboost-v1`, `execution-kind=DETERMINISTIC`, and
-`method=MACHINE_LEARNING`. Do not add a second list for custom predictions or
-reuse an existing index; those properties would overwrite the scheduled-game defaults.
+Do not add a second list for custom predictions or reuse an existing index; those
+properties would overwrite the scheduled-game defaults.
+
+Each entry may also set `weight`, the model's share of the Games consensus. Scheduled
+games store a `WEIGHTED_AVERAGE` aggregate of their successful weighted models in
+`predictions.aggregate`. A model without a weight, such as the coin flip, is listed
+but never counted, and a game where no weighted model succeeded has no aggregate.
+Weights must be nonnegative and finite, and a model listed twice must use one weight.
+The defaults and their reasoning are in
+[the consensus weights ADR](../docs/decisions/2026-12-03-mvp-consensus-weights.md).
 
 ## Architecture
 
@@ -464,29 +470,25 @@ thread interrupt flag. Requests are not automatically retried.
 
 Orchestration is enabled by default. The in-memory canonical store implements
 `PredictionDataProvider`, and `application.properties` selects every model the Python
-service always registers:
+service registers by default:
 
-| Index | Model ID | Execution kind | Trials |
-| --- | --- | --- | --- |
-| 0 | `elo-v1` | `DETERMINISTIC` | - |
-| 1 | `glicko2` | `DETERMINISTIC` | - |
-| 2 | `bradley-terry-v1` | `DETERMINISTIC` | - |
-| 3 | `monte-carlo-v1` | `SIMULATION` | 10000 |
-| 4 | `coin-flip-v1` | `SIMULATION` | 1000 |
+| Index | Model ID | Execution kind | Trials | Consensus weight |
+| --- | --- | --- | --- | --- |
+| 0 | `elo-v1` | `DETERMINISTIC` | - | 1.0 |
+| 1 | `glicko2` | `DETERMINISTIC` | - | 1.0 |
+| 2 | `bradley-terry-v1` | `DETERMINISTIC` | - | 1.0 |
+| 3 | `monte-carlo-v1` | `SIMULATION` | 10000 | 1.0 |
+| 4 | `coin-flip-v1` | `SIMULATION` | 1000 | none |
+| 5 | `xgboost-v1` | `DETERMINISTIC` | - | 0.5 |
 
 Set `PREDICTION_ORCHESTRATION_ENABLED=false` to disable orchestration. Model IDs must
 be registered in Python; Java configuration does not install adapters or discover
 their capabilities. A Python test checks that every default selection is registered.
 
-XGBoost is not selected by default because Python registers it only when a trained
-artifact is configured (see the prediction service's
-[Registered models](../prediction/README.md#registered-models)). After configuring
-one, add it in a local Spring properties file:
-
-```properties
-prediction.orchestration.models[5].model-id=xgboost-v1
-prediction.orchestration.models[5].execution-kind=DETERMINISTIC
-```
+XGBoost uses the artifact packaged with the Python service (see
+[Registered models](../prediction/README.md#registered-models)). If Python runs with
+XGBoost turned off, its executions fail with `NOT_FOUND` and games use the other
+models.
 
 Optional `configuration-json` supplies a JSON object of model-specific settings.
 For a model that supports such a setting, an example is
@@ -506,7 +508,7 @@ is rejected rather than inferred, and game status is not derived or changed.
 
 Source integration, mapping, historical ingestion, and game-status handling live in
 the ingestion packages. Orchestration tests supply canonical fixtures and a fake client.
-There is no HTTP prediction endpoint, aggregation layer, or persistent storage yet.
+Aggregation is in `PredictionAggregator`; there is no persistent storage yet.
 
 ### Orchestration example
 

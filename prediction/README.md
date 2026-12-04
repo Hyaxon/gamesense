@@ -151,24 +151,30 @@ At startup the service registers every model that is ready for use
 | `bradley-terry-v1` | `BRADLEY_TERRY` | `DETERMINISTIC` | Always |
 | `monte-carlo-v1` | `MONTE_CARLO` | `SIMULATION` (seed supported) | Always |
 | `coin-flip-v1` | `RANDOM` | `SIMULATION` (seed supported) | Always |
-| `xgboost-v1` | `MACHINE_LEARNING` | `DETERMINISTIC` | Only with a trained artifact |
+| `xgboost-v1` | `MACHINE_LEARNING` | `DETERMINISTIC` | When its artifact loads (packaged by default) |
 
-XGBoost needs a trained artifact, and the service never trains at startup. Train
-one offline, then point `PREDICTION_XGBOOST_MODEL_PATH` at it:
+XGBoost needs a trained artifact, and the service never trains at startup. By
+default it loads `src/gamesense_prediction/resources/xgboost-v1.json`, trained on
+the full 2025 season. To rebuild that file from `data/historical/Schedule-2025.json`:
 
 ```bash
 mkdir -p artifacts
-python src/scripts/train_xgboost.py --output artifacts/xgboost.json
-export PREDICTION_XGBOOST_MODEL_PATH=artifacts/xgboost.json
-uvicorn gamesense_prediction.main:app --reload
+python src/scripts/schedule_to_snapshot.py ../data/historical/Schedule-2025.json \
+    --season 2025 --output artifacts/schedule-2025.json
+python src/scripts/train_xgboost.py --snapshot artifacts/schedule-2025.json \
+    --snapshot-id schedule-2025 --season 2025 \
+    --output src/gamesense_prediction/resources/xgboost-v1.json
 ```
 
-`prediction/artifacts/` is ignored by git. If the variable is unset, or the file is
-missing or cannot be loaded, the service logs a warning that starts with
-`XGBoost not registered` and starts without XGBoost; requests for `xgboost-v1`
-then return `NOT_FOUND`. Every other model is unaffected. The Java backend leaves
-XGBoost out of its default model selections for the same reason; add it there
-after configuring an artifact.
+Training is repeatable, so the same inputs rebuild the same file. To use a different
+artifact, set `PREDICTION_XGBOOST_MODEL_PATH` to its path; set it to an empty value
+to turn XGBoost off. `prediction/artifacts/` is ignored by git for local
+experiments. If the configured file is missing or cannot be loaded, or the variable
+is empty, the service logs a warning that starts with `XGBoost not registered` and
+starts without XGBoost; requests for `xgboost-v1` then return `NOT_FOUND`. Every
+other model is unaffected. See the
+[consensus weights ADR](../docs/decisions/2026-12-03-mvp-consensus-weights.md) for
+why the packaged artifact exists and how much XGBoost counts in the consensus.
 
 Not registered: `TRUESKILL` and `HOME_GROWN` exist in the contract but have no
 implemented model.

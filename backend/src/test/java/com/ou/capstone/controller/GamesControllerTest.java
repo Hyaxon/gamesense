@@ -14,6 +14,7 @@ import com.ou.capstone.domain.GameStatus;
 import com.ou.capstone.domain.Team;
 import com.ou.capstone.prediction.contract.Matchup;
 import com.ou.capstone.prediction.contract.PredictionMethod;
+import com.ou.capstone.prediction.orchestration.PredictionAggregator;
 import com.ou.capstone.prediction.results.GamePredictions;
 import com.ou.capstone.prediction.results.InMemoryPredictionResultStore;
 import com.ou.capstone.prediction.results.PredictionResultFixtures;
@@ -21,6 +22,7 @@ import com.ou.capstone.prediction.results.PredictionState;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -213,6 +215,49 @@ class GamesControllerTest {
         .andExpect(jsonPath("$[0].predictions.state").value("AVAILABLE"));
   }
 
+  @Test
+  void consensusIsEmbeddedAndKeptAfterTheGameIsFinal() throws Exception {
+    Matchup matchup = PredictionResultFixtures.matchup("home", "away");
+    predictions.save(
+        "game-1",
+        GamePredictions.from(
+            PredictionResultFixtures.result(
+                "game-1",
+                matchup,
+                PredictionResultFixtures.deterministic(
+                    matchup, "elo-v1", "Elo", PredictionMethod.ELO, "away", 0.7),
+                PredictionResultFixtures.deterministic(
+                    matchup,
+                    "xgboost-v1",
+                    "XGBoost",
+                    PredictionMethod.MACHINE_LEARNING,
+                    "away",
+                    0.9)),
+            new PredictionAggregator(Map.of("elo-v1", 1.0, "xgboost-v1", 1.0))));
+    // The stored pregame prediction is looked up by game ID, whatever the game's current status.
+    assertThat(game.status()).isEqualTo(GameStatus.FINAL);
+    provider.result = Optional.of(game);
+    provider.results = List.of(game);
+
+    mvc.perform(get("/api/games/game-1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("FINAL"))
+        .andExpect(
+            jsonPath("$.predictions.aggregate.aggregationStrategy").value("WEIGHTED_AVERAGE"))
+        .andExpect(jsonPath("$.predictions.aggregate.predictedWinnerTeamId").value("away"))
+        .andExpect(jsonPath("$.predictions.aggregate.confidence").value(0.8))
+        .andExpect(
+            jsonPath("$.predictions.aggregate.contributingResultIds[0]").value("elo-v1-prediction"))
+        .andExpect(
+            jsonPath("$.predictions.aggregate.contributingResultIds[1]")
+                .value("xgboost-v1-prediction"))
+        .andExpect(jsonPath("$.predictions.aggregate.id").isString())
+        .andExpect(jsonPath("$.predictions.aggregate.generatedAt").isString());
+    mvc.perform(get("/api/games"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].predictions.aggregate.predictedWinnerTeamId").value("away"));
+  }
+
   @ParameterizedTest
   @CsvSource({"PENDING", "UNAVAILABLE"})
   void unfinishedPredictionsReturnGameWithStateAndNoModels(PredictionState state) throws Exception {
@@ -228,7 +273,8 @@ class GamesControllerTest {
         .andExpect(jsonPath("$.id").value("game-1"))
         .andExpect(jsonPath("$.homeTeam.name").value("Oklahoma Sooners"))
         .andExpect(jsonPath("$.predictions.state").value(state.name()))
-        .andExpect(jsonPath("$.predictions.models").isEmpty());
+        .andExpect(jsonPath("$.predictions.models").isEmpty())
+        .andExpect(jsonPath("$.predictions.aggregate").doesNotExist());
   }
 
   @Test
