@@ -1,6 +1,6 @@
 /* Styles for PredictionRow, shared by every page that renders model results. */
 
-.prediction-row {
+.prediction-methods .prediction-row {
   display: grid;
   grid-template-columns: 1fr 100px 80px;
   align-items: center;
@@ -10,7 +10,7 @@
   max-width: 100%;
 }
 
-.prediction-row.presage-card {
+.prediction-methods .prediction-row.presage-card {
   background-color: #fff5f5;
   border: 1px solid #feb2b2;
   border-radius: 8px;
@@ -18,26 +18,26 @@
   margin-bottom: 4px;
 }
 
-.model-info-col {
+.prediction-methods .model-info-col {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.model-icon {
+.prediction-methods .model-icon {
   font-size: 2rem;
   min-width: 20px;
   text-align: center;
 }
 
-.model-text {
+.prediction-methods .model-text {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.model-name {
+.prediction-methods .model-name {
   font-weight: 700;
   font-size: 0.8rem;
   color: #1a202c;
@@ -47,7 +47,7 @@
   text-align: left;
 }
 
-.model-desc {
+.prediction-methods .model-desc {
   font-size: 0.65rem;
   color: #a0aec0;
   white-space: nowrap;
@@ -56,19 +56,19 @@
   text-align: left;
 }
 
-.prediction-val-col {
+.prediction-methods .prediction-val-col {
   font-weight: 700;
   font-size: 0.8rem;
   text-align: left;
   padding-left: 8px;
 }
 
-.accuracy-tier-col {
+.prediction-methods .accuracy-tier-col {
   display: flex;
   justify-content: flex-start;
 }
 
-.tier-badge {
+.prediction-methods .tier-badge {
   padding: 2px 6px;
   border-radius: 6px;
   font-size: 0.65rem;
@@ -76,23 +76,23 @@
   text-align: center;
 }
 
-.info-icon {
+.prediction-methods .info-icon {
   font-size: 0.7rem;
   color: #a0aec0;
   margin-left: 2px;
 }
 
-.tier-high {
+.prediction-methods .tier-high {
   background-color: #e6fffa;
   color: #234e52;
 }
 
-.tier-medium {
+.prediction-methods .tier-medium {
   background-color: #fffaf0;
   color: #744210;
 }
 
-.tier-low {
+.prediction-methods .tier-low {
   background-color: #fff5f5;
   color: #9b2c2c;
 }
