@@ -74,4 +74,9 @@ public class PredictionOrchestrationConfiguration {
       Properties properties) {
     return new PredictionOrchestrator(dataProvider, predictionClient, properties.toSelections());
   }
+
+  @Bean
+  public PredictionAggregator predictionAggregator() {
+    return new PredictionAggregator(Map.of());
+  }
 }

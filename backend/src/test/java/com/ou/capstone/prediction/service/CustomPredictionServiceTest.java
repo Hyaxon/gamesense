@@ -2,6 +2,7 @@ package com.ou.capstone.prediction.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
@@ -21,13 +22,18 @@ import com.ou.capstone.prediction.contract.SinglePredictionResult;
 import com.ou.capstone.prediction.orchestration.ModelExecutionOutcome;
 import com.ou.capstone.prediction.orchestration.ModelExecutionOutcome.FailureKind;
 import com.ou.capstone.prediction.orchestration.ModelSelection;
+import com.ou.capstone.prediction.orchestration.PredictionAggregator;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrationResult;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrator;
 import com.ou.capstone.prediction.service.CustomPredictionRequest.MatchupRequest;
 import com.ou.capstone.prediction.service.CustomPredictionRequest.SimulationRequest;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -39,8 +45,12 @@ class CustomPredictionServiceTest {
   private static final MatchupRequest MATCHUP_REQUEST = new MatchupRequest(HOME, AWAY, 2025, true);
 
   private final PredictionOrchestrator orchestrator = mock(PredictionOrchestrator.class);
-  private final CustomPredictionService service = new CustomPredictionService(orchestrator);
+  private final CustomPredictionService service =
+      new CustomPredictionService(orchestrator, new PredictionAggregator(Map.of()));
   private FailureKind failWith;
+  // When this is empty, failWith fails every execution.
+  private final Set<String> failingModels = new HashSet<>();
+  private final Map<String, Double> homeWinProbability = new HashMap<>();
 
   private static ModelSelection selection(String id, ExecutionKind kind, PredictionMethod method) {
     Integer trials = kind == ExecutionKind.SIMULATION ? 100 : null;
@@ -56,7 +66,8 @@ class CustomPredictionServiceTest {
               List<ModelExecutionOutcome> outcomes = new ArrayList<>();
               for (ModelSelection s : requested) {
                 String executionId = java.util.UUID.randomUUID().toString();
-                if (failWith != null) {
+                if (failWith != null
+                    && (failingModels.isEmpty() || failingModels.contains(s.modelId()))) {
                   outcomes.add(
                       new ModelExecutionOutcome.Failure(
                           executionId, s.modelId(), failWith, "Safe failure.", null));
@@ -68,11 +79,19 @@ class CustomPredictionServiceTest {
             });
   }
 
-  private static ModelExecutionOutcome success(String executionId, ModelSelection s) {
+  private ModelExecutionOutcome success(String executionId, ModelSelection s) {
     Instant now = Instant.parse("2026-01-01T00:00:00Z");
     boolean sim = s.executionKind() == ExecutionKind.SIMULATION;
+    double home = homeWinProbability.getOrDefault(s.modelId(), 0.6);
     var prediction =
-        new SinglePredictionResult("p-" + s.modelId(), s.method(), HOME, 0.6, now, null, null);
+        new SinglePredictionResult(
+            "p-" + s.modelId(),
+            s.method(),
+            home >= 0.5 ? HOME : AWAY,
+            Math.max(home, 1 - home),
+            now,
+            null,
+            null);
     var simulation =
         sim
             ? new SimulationOutcome("s-" + s.modelId(), s.method(), s.trials(), 0.6, 0.4, now)
@@ -228,5 +247,52 @@ class CustomPredictionServiceTest {
               assertThat(e.status()).isEqualTo(404);
               assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND);
             });
+  }
+
+  @Test
+  void partialFailureReturnsSuccessesAndIdentifiesFailedModels() {
+    configure(
+        selection("elo-v1", ExecutionKind.DETERMINISTIC, PredictionMethod.ELO),
+        selection("glicko-v1", ExecutionKind.DETERMINISTIC, PredictionMethod.GLICKO2));
+    failWith = FailureKind.TIMEOUT;
+    failingModels.add("glicko-v1");
+
+    PredictionResponse response = service.predict(request(null, null));
+
+    assertThat(response.predictions())
+        .extracting(SinglePredictionResult::method)
+        .containsExactly(PredictionMethod.ELO);
+    assertThat(response.failures())
+        .containsExactly(
+            new PredictionResponse.FailedExecution(
+                PredictionMethod.GLICKO2, ErrorCode.PREDICTION_FAILED, "Safe failure."));
+    assertThat(response.aggregate().contributingResultIds()).containsExactly("p-elo-v1");
+  }
+
+  @Test
+  void aggregateAveragesOnlySuccessfulPredictions() {
+    configure(
+        selection("elo-v1", ExecutionKind.DETERMINISTIC, PredictionMethod.ELO),
+        selection("bt-v1", ExecutionKind.DETERMINISTIC, PredictionMethod.BRADLEY_TERRY),
+        selection("glicko-v1", ExecutionKind.DETERMINISTIC, PredictionMethod.GLICKO2),
+        selection("mc-v1", ExecutionKind.SIMULATION, PredictionMethod.MONTE_CARLO));
+    homeWinProbability.put("elo-v1", 0.7);
+    homeWinProbability.put("bt-v1", 0.45);
+    failWith = FailureKind.CONNECTION_FAILURE;
+    failingModels.add("glicko-v1");
+
+    PredictionResponse response =
+        service.predict(
+            request(
+                List.of(
+                    PredictionMethod.ELO, PredictionMethod.BRADLEY_TERRY, PredictionMethod.GLICKO2),
+                List.of(new SimulationRequest(PredictionMethod.MONTE_CARLO, 100, null))));
+
+    // Elo's 0.7 and Bradley-Terry's 0.45 home win chances average to 0.575. Glicko and the
+    // simulation do not count.
+    assertThat(response.aggregate().predictedWinnerTeamId()).isEqualTo(HOME);
+    assertThat(response.aggregate().confidence()).isCloseTo(0.575, within(1e-9));
+    assertThat(response.aggregate().contributingResultIds()).containsExactly("p-elo-v1", "p-bt-v1");
+    assertThat(response.simulations()).hasSize(1);
   }
 }

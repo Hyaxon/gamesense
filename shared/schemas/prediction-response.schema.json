@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gamesense.dev/schemas/prediction-response.schema.json",
   "title": "PredictionResponse",
-  "description": "Structured results, not an LLM summary. gameId is present only for an existing scheduled/historical game; custom matchups omit it. MVP returns complete success or an error.",
+  "description": "Structured results, not an LLM summary. gameId is present only for an existing scheduled/historical game; custom matchups omit it. Successful results are returned alongside failed executions; a request errors only when every execution fails. aggregate is built from the successful predictions only.",
   "type": "object",
   "properties": {
     "matchup": {
@@ -16,7 +16,7 @@
       "items": {
         "$ref": "single-prediction-result.schema.json"
       },
-      "minItems": 1
+      "description": "Empty only when every prediction failed and at least one simulation succeeded."
     },
     "simulations": {
       "type": "array",
@@ -27,6 +27,31 @@
     },
     "aggregate": {
       "$ref": "aggregated-prediction-outcome.schema.json"
+    },
+    "failures": {
+      "description": "Requested executions that produced no result. Omitted when every execution succeeded.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "$ref": "common.schema.json#/$defs/predictionMethod"
+          },
+          "code": {
+            "$ref": "error.schema.json#/properties/code"
+          },
+          "message": {
+            "$ref": "common.schema.json#/$defs/nonBlankString"
+          }
+        },
+        "required": [
+          "method",
+          "code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
