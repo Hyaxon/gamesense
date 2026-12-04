@@ -380,11 +380,15 @@ games queued by the startup prediction job, and is omitted otherwise.
 | `models[].displayName` | `model-descriptor.schema.json#/properties/displayName` | yes | |
 | `models[].prediction` | `single-prediction-result.schema.json` | yes | |
 | `models[].simulation` | `simulation-outcome.schema.json` | no | simulation models only |
-| `aggregate` | `aggregated-prediction-outcome.schema.json` | no | `AVAILABLE` only; omitted until consensus is calculated (#137) |
+| `aggregate` | `aggregated-prediction-outcome.schema.json` | no | `AVAILABLE` only; `WEIGHTED_AVERAGE` consensus; omitted when no weighted model succeeded |
 
-Only successful model results are returned; failed models are left out. See the
-[decision record](../decisions/2026-11-15-embedded-game-predictions.md) and
-[game-predictions.json](../../shared/examples/game-predictions.json).
+Only successful model results are returned; failed models are left out. The
+aggregate combines only successful models with a configured weight, and its
+`contributingResultIds` reference their `prediction.id` values. It is kept with the
+game's pregame prediction after the game becomes `FINAL`. See the decision records
+for [embedded predictions](../decisions/2026-11-15-embedded-game-predictions.md) and
+[consensus weights](../decisions/2026-12-03-mvp-consensus-weights.md), and
+[game-response.json](../../shared/examples/game-response.json).
 
 ### TeamResponse
 

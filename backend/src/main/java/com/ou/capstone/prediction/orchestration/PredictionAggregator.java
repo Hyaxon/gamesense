@@ -55,7 +55,11 @@ public final class PredictionAggregator {
     return new PredictionAggregator(weights);
   }
 
-  /** Returns empty when no execution succeeded. */
+  /**
+   * Returns empty when no execution succeeded, or for WEIGHTED_AVERAGE when no model with a
+   * positive weight succeeded. Unweighted models, such as the coin-flip baseline, never form a
+   * consensus on their own.
+   */
   public Optional<AggregatedPredictionOutcome> aggregate(
       PredictionOrchestrationResult result, AggregationStrategy strategy) {
     Matchup matchup = result.matchup();
@@ -68,12 +72,16 @@ public final class PredictionAggregator {
     if (contributions.isEmpty()) {
       return Optional.empty();
     }
-    Decision decision =
+    Optional<Decision> chosen =
         switch (strategy) {
-          case AVERAGE -> average(contributions);
+          case AVERAGE -> Optional.of(average(contributions));
           case WEIGHTED_AVERAGE -> weightedAverage(contributions);
-          case MAJORITY_VOTE -> majorityVote(contributions);
+          case MAJORITY_VOTE -> Optional.of(majorityVote(contributions));
         };
+    if (chosen.isEmpty()) {
+      return Optional.empty();
+    }
+    Decision decision = chosen.get();
     return Optional.of(
         new AggregatedPredictionOutcome(
             UUID.randomUUID().toString(),
@@ -88,7 +96,7 @@ public final class PredictionAggregator {
     return combine(AggregationStrategy.AVERAGE, contributions, contribution -> 1.0);
   }
 
-  private Decision weightedAverage(List<Contribution> contributions) {
+  private Optional<Decision> weightedAverage(List<Contribution> contributions) {
     ToDoubleFunction<Contribution> weight =
         contribution -> weightsByModelId.getOrDefault(contribution.modelId(), 0.0);
     List<Contribution> weighted =
@@ -96,9 +104,9 @@ public final class PredictionAggregator {
             .filter(contribution -> weight.applyAsDouble(contribution) > 0)
             .toList();
     if (weighted.isEmpty()) {
-      return average(contributions);
+      return Optional.empty();
     }
-    return combine(AggregationStrategy.WEIGHTED_AVERAGE, weighted, weight);
+    return Optional.of(combine(AggregationStrategy.WEIGHTED_AVERAGE, weighted, weight));
   }
 
   private static Decision majorityVote(List<Contribution> contributions) {

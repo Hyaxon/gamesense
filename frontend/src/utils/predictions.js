@@ -103,14 +103,18 @@ export function consensusOutcome(game) {
   return correct ? 'CORRECT' : 'MISSED'
 }
 
-/** Summary card figures; consensus figures are null until an aggregate exists. */
+/**
+ * Summary card figures, counted only from games with a stored consensus.
+ * Accuracy is null until a consensus pick can be scored; ties are not scored.
+ */
 export function summarizeConsensus(games) {
-  const scored = games.filter((game) => consensusOutcome(game) !== null)
+  const reviewed = games.filter((game) => game.predictions.consensus)
+  const scored = reviewed.filter((game) => consensusOutcome(game) !== null)
   const correct = scored.filter(
     (game) => consensusOutcome(game) === 'CORRECT',
   ).length
   return {
-    reviewed: games.length,
+    reviewed: reviewed.length,
     scored: scored.length,
     correct,
     accuracy: scored.length > 0 ? correct / scored.length : null,

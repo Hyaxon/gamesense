@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gamesense.dev/schemas/game-predictions.schema.json",
   "title": "GamePredictions",
-  "description": "Stored predictions embedded in a GameResponse. PENDING: the startup job has not reached the game yet. AVAILABLE: at least one model succeeded; failed models are left out. UNAVAILABLE: no model succeeded. Only AVAILABLE contains model results. aggregate is reserved for the consensus prediction and is omitted until it is calculated.",
+  "description": "Stored predictions embedded in a GameResponse. PENDING: the startup job has not reached the game yet. AVAILABLE: at least one model succeeded; failed models are left out. UNAVAILABLE: no model succeeded. Only AVAILABLE contains model results. aggregate is the weighted consensus of the successful models; it is AVAILABLE only and omitted when no weighted model succeeded. It stays with the game after it becomes FINAL.",
   "type": "object",
   "properties": {
     "state": {

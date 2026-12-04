@@ -100,17 +100,15 @@ class PredictionAggregatorTest {
   }
 
   @Test
-  void weightedAverageWithoutPositiveWeightsFallsBackToAverage() {
-    // Home probabilities 0.6 and 0.2 average to 0.4.
-    AggregatedPredictionOutcome outcome =
-        aggregate(
-            AggregationStrategy.WEIGHTED_AVERAGE,
+  void weightedAverageWithoutPositiveWeightsHasNoAggregate() {
+    // Only zero-weight and unweighted models succeeded, so there is no weighted consensus.
+    PredictionOrchestrationResult result =
+        result(
             success("zero-v1", "zero", HOME, 0.6),
-            success("coin-flip-v1", "coin", AWAY, 0.8));
-    assertThat(outcome.aggregationStrategy()).isEqualTo(AggregationStrategy.AVERAGE);
-    assertThat(outcome.predictedWinnerTeamId()).isEqualTo(AWAY);
-    assertThat(outcome.confidence()).isCloseTo(0.6, within(1e-9));
-    assertThat(outcome.contributingResultIds()).containsExactly("zero", "coin");
+            success("coin-flip-v1", "coin", AWAY, 0.8),
+            failure("elo-v1"));
+    assertThat(aggregator.aggregate(result, AggregationStrategy.WEIGHTED_AVERAGE)).isEmpty();
+    assertThat(aggregator.aggregate(result, AggregationStrategy.AVERAGE)).isPresent();
   }
 
   @Test

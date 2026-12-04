@@ -58,9 +58,12 @@ it('shows consensus outcomes and summary figures once aggregates exist', () => {
       awayScore: 28,
       predictions: { ...AVAILABLE, aggregate: AGGREGATE },
     }),
+    final({ id: 'no-consensus', predictions: AVAILABLE }),
   ])
   expect(html).toContain('Correct</span>')
   expect(html).toContain('Missed</span>')
+  // The game without a consensus is listed but left out of every summary figure.
+  expect(html).toContain('<p class="summary-value">2</p>')
   expect(html).toContain('1 of 2')
   expect(html).toContain('50.0%')
 })

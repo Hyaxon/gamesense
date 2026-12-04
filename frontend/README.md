@@ -84,7 +84,6 @@ Placeholders follow the design's dependencies on other tickets:
 
 | Element                           | Shown now                                                        | Owned by           |
 | --------------------------------- | ---------------------------------------------------------------- | ------------------ |
-| Consensus ring and box            | "Consensus unavailable" until the API returns an `aggregate`     | #137               |
 | Model accuracy badges             | Empty column                                                     | #121               |
 | Rankings and records              | Omitted                                                          | #117               |
 | Filters, search, sort, pagination | Omitted                                                          | #23, #24, #25, #26 |
@@ -178,13 +177,14 @@ the frontend only reads them.
 The Game History navigation item opens `/game-history` and follows the Game
 History reference design in #68:
 
-- Summary cards: games reviewed, correct consensus picks, and consensus accuracy.
-  The consensus figures show Consensus unavailable until aggregates exist (#137).
+- Summary cards: games reviewed, correct consensus picks, and consensus accuracy,
+  counted only from games with a stored consensus (`aggregate`). The pick figures
+  show Consensus unavailable until one of those games can be scored.
 - Completed games table: date, matchup with its conference (or Nonconference),
   final score in matchup order, pregame pick, outcome, and a View recap placeholder
   (#73). Games without a stored prediction show No pregame prediction in the pick
-  and outcome columns; games with one show Consensus unavailable until an aggregate
-  exists, then the pick and a Correct or Missed badge.
+  and outcome columns; games with one show the consensus pick and a Correct or
+  Missed badge, or Consensus unavailable when no aggregate was stored.
 - Model performance cards: each model's correct winner picks across completed games
   with a stored prediction from that model, or an empty state when there are none.
 
