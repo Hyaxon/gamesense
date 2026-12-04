@@ -49,7 +49,7 @@ export function mapGameToCard(game) {
   // The current API cannot distinguish a real midnight kickoff from date-only
   // ingestion. Treat exact midnight UTC as unknown until precision is explicit.
   const isDateOnly =
-    scheduledAt.getUTCHours() === 0 &&
+    [0, 12].includes(scheduledAt.getUTCHours()) &&
     scheduledAt.getUTCMinutes() === 0 &&
     scheduledAt.getUTCSeconds() === 0 &&
     scheduledAt.getUTCMilliseconds() === 0
