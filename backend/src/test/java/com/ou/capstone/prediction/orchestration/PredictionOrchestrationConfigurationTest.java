@@ -9,6 +9,7 @@ import com.ou.capstone.domain.Team;
 import com.ou.capstone.prediction.client.PredictionServiceConfiguration;
 import com.ou.capstone.prediction.client.PythonPredictionClient;
 import com.ou.capstone.prediction.contract.ExecutionKind;
+import com.ou.capstone.prediction.contract.PredictionMethod;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -197,14 +198,41 @@ class PredictionOrchestrationConfigurationTest {
                           .getBean(PredictionOrchestrationConfiguration.Properties.class)
                           .toSelections())
                   .containsExactly(
-                      new ModelSelection("elo-v1", ExecutionKind.DETERMINISTIC, null, null, null),
-                      new ModelSelection("glicko2", ExecutionKind.DETERMINISTIC, null, null, null),
                       new ModelSelection(
-                          "bradley-terry-v1", ExecutionKind.DETERMINISTIC, null, null, null),
+                          "elo-v1",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.ELO),
                       new ModelSelection(
-                          "monte-carlo-v1", ExecutionKind.SIMULATION, null, null, 10000),
+                          "glicko2",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.GLICKO2),
                       new ModelSelection(
-                          "coin-flip-v1", ExecutionKind.SIMULATION, null, null, 1000));
+                          "bradley-terry-v1",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.BRADLEY_TERRY),
+                      new ModelSelection(
+                          "monte-carlo-v1",
+                          ExecutionKind.SIMULATION,
+                          null,
+                          null,
+                          10000,
+                          PredictionMethod.MONTE_CARLO),
+                      new ModelSelection(
+                          "coin-flip-v1",
+                          ExecutionKind.SIMULATION,
+                          null,
+                          null,
+                          1000,
+                          PredictionMethod.RANDOM));
             });
   }
 

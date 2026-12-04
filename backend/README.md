@@ -15,9 +15,9 @@ backend/
     ├── main/
     │   ├── java/com/ou/capstone/
     │   │   ├── BackendApplication.java
-    │   │   ├── controller/        # HealthController and GamesController
+    │   │   ├── controller/        # HealthController, GamesController, and TeamController
     │   │   ├── domain/            # Canonical Team, Game, Conference, Venue, GameStatus
-    │   │   ├── data/              # Provider interfaces, GameFilter, snapshots, and in-memory storage
+    │   │   ├── data/              # Provider interfaces, GameFilter, TeamFilter, snapshots, and in-memory storage
     │   │   ├── datasource/        # HTTP client for the current-season feed
     │   │   ├── ingestion/         # Source records, shared mapping, historical and current-season loaders
     │   │   └── prediction/
@@ -168,7 +168,7 @@ The backend can pull current-season college football data from the mentor-provid
 - The `Source*` records (in `ingestion/source/`) mirror the external format exactly (every value is a raw string). They are shared by the current-season and historical paths and stay separate from the domain models; the shared mapper in `ingestion/` converts them into `Team`/`Game`. See [Data Ingestion and Retrieval](#data-ingestion-and-retrieval).
 - The feed puts a small HTML stub in front of the JSON, so the client skips ahead to the first `{` before parsing.
 - Any failure (unreachable, timeout, non-2xx status, invalid JSON, or a response with no teams) is thrown as a `DataSourceException`, so callers can handle it. The startup runner lets this exception propagate, failing startup.
-- Loaded canonical games are exposed through `/api/games`. There is no HTTP endpoint to trigger ingestion or return the raw feed.
+- Loaded canonical games are exposed through `/api/games` and teams through `/teams`. There is no HTTP endpoint to trigger ingestion or return the raw feed.
 
 ### Configuration
 
@@ -208,7 +208,7 @@ Optional<Team> home = canonicalDataProvider.findTeam(games.get(0).homeTeamId());
 
 - Team and game IDs are deterministic, so the same team or game keeps one identity across sources and reloads, and overlapping records collapse into one.
 - Loading adds to the store and never discards other seasons. A final result is not replaced by an unfinished game. The store is in memory only.
-- The feed provides dates without kickoff times. Mapping stores midnight UTC in `scheduledAt`; `week` is absent from the feed.
+- The feed provides dates without kickoff times. Mapping stores noon UTC in `scheduledAt`; `week` is absent from the feed.
 - `GamesController` parses HTTP parameters, `GameFilter` carries optional criteria, and the store applies them by scanning loaded games.
 - Full design, rules, and limits: [Data Ingestion and Retrieval](../docs/architecture/data-ingestion.md).
 
@@ -230,7 +230,7 @@ parameter binding, JSON responses, `404`, and invalid-input `400` responses.
 For the games API and store tests only:
 
 ```bash
-./mvnw -Dtest=GamesControllerTest,InMemoryCanonicalDataStoreTest test
+./mvnw -Dtest=GamesControllerTest,TeamsControllerTest,InMemoryCanonicalDataStoreTest test
 ```
 
 ## Linting / Formatting
@@ -341,6 +341,52 @@ For readable JSON, omit headers and pipe the body to a formatter:
 ```bash
 curl -s 'http://localhost:8080/api/games?season=2025' | python3 -m json.tool
 ```
+
+### `GET /teams`
+
+Returns `200` with a JSON array of teams. No matches returns `[]`.
+All parameters are optional; multiple parameters combine with AND.
+
+| Parameter    | Meaning                                                                   |
+| ------------ | ------------------------------------------------------------------------- |
+| `season`     | Positive integer; matches teams that play at least one loaded game in it. |
+| `conference` | Conference name, such as `Big Ten`; matched case-insensitively.           |
+
+Non-integer seasons return `400`. An unknown conference or a season with no loaded games
+returns an empty array. There is no pagination or explicit sorting.
+
+### `GET /teams/{teamId}`
+
+Returns `200` with one team object, or `404` when the canonical ID is not stored.
+Use `id`, not `externalId`, from a listing response. Responses follow the
+[shared team response schema](../shared/schemas/team-response.schema.json); null fields are
+omitted. Records and rankings are not included yet. See the
+[example response](../shared/examples/team-response.json).
+
+### Try the teams endpoints
+
+Run these after starting the backend. Replace `TEAM_ID` with an ID from the listing endpoint.
+
+```bash
+curl -i 'http://localhost:8080/teams'
+curl -i 'http://localhost:8080/teams?season=2025'
+curl -i 'http://localhost:8080/teams?conference=Big%20Ten'
+curl -i 'http://localhost:8080/teams/TEAM_ID'
+curl -i 'http://localhost:8080/teams/nonexistent'
+```
+
+### Shared prediction model selections
+
+Scheduled-game predictions and `POST /predictions/custom` use the same
+`prediction.orchestration.models` list in `application.properties`. Define each
+index once, with the model ID, execution kind, and method from the Python registry.
+The method is required for custom request selection: Glicko-2 uses model ID
+`glicko2` and method `GLICKO2`. Simulation entries also specify default trials.
+
+XGBoost remains opt-in. After configuring its trained artifact in Python, append
+model index 5 with `model-id=xgboost-v1`, `execution-kind=DETERMINISTIC`, and
+`method=MACHINE_LEARNING`. Do not add a second list for custom predictions or
+reuse an existing index; those properties would overwrite the scheduled-game defaults.
 
 ## Architecture
 
@@ -501,3 +547,43 @@ probability `0.7`, and away winner confidence `0.7`, plus a `MODEL_ERROR` with
 checks these outcomes and exits unsuccessfully if they do not match; a passing run
 ends with `PASS`. Python should log six execution requests: `200`, `404`, `200`
 for each matchup. Stop the Python process with Ctrl+C afterward.
+
+## Custom prediction endpoint
+
+`POST /predictions/custom` predicts a custom matchup (no game is created, no `gameId`
+returned). Request and response follow `custom-prediction-request.schema.json` and
+`prediction-response.schema.json`. Available only when
+`prediction.orchestration.enabled=true`.
+
+- **`methods` omitted:** runs every configured model that declares a `method`; enum
+  methods with no configured model are skipped.
+- **`methods` present:** runs the configured models for each method; an unconfigured
+  method returns `400 UNSUPPORTED_METHOD`.
+- **`simulations`:** runs that method's configured model as a `SIMULATION` with the
+  requested `trials` (1-100000) and optional `seed`.
+
+The API returns complete success or a single error.
+
+Each model must be registered in Python and declare its `method`. For example,
+the existing coin-flip entry in the shared list is:
+
+```properties
+prediction.orchestration.models[4].model-id=coin-flip-v1
+prediction.orchestration.models[4].execution-kind=SIMULATION
+prediction.orchestration.models[4].trials=1000
+prediction.orchestration.models[4].method=RANDOM
+```
+
+Errors use the shared `ErrorResponse` body:
+
+| Condition | Status | Code |
+| --- | --- | --- |
+| Malformed body, bad matchup, trials, seed, or methods | 400 | `VALIDATION_ERROR` |
+| Method not configured | 400 | `UNSUPPORTED_METHOD` |
+| Snapshot or team unavailable | 404 | `NOT_FOUND` |
+| Python rejects the execution | 404 / 422 | Python's code |
+| Python timeout | 504 | `PREDICTION_FAILED` |
+| Python unreachable, invalid response, model failure | 502 | `PREDICTION_FAILED` |
+| Interrupted or no models configured | 503 | `INTERNAL_ERROR` |
+
+Example: `curl -X POST localhost:8080/predictions/custom -H 'Content-Type: application/json' -d @shared/examples/custom-prediction-request.json`

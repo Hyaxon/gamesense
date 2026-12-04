@@ -109,6 +109,11 @@ def main():
     validators['game-response'].validate(examples['game'])
     checks = []
 
+    # An omitted methods list is a valid "all methods" request.
+    all_methods = copy.deepcopy(examples['custom-prediction-request'])
+    all_methods.pop('methods')
+    validators['custom-prediction-request'].validate(all_methods)
+
     def reject(name, mutate):
         payload = copy.deepcopy(examples[name])
         mutate(payload)
@@ -131,6 +136,9 @@ def main():
     for state in ['PENDING', 'UNAVAILABLE']:
         validators['game-predictions'].validate({'state': state, 'models': []})
     validators['game-predictions'].validate({**examples['game-predictions'], 'aggregate': examples['aggregated-prediction-outcome']})
+
+    reject('team-response', lambda p: p.pop('conference'))
+    reject('team-response', lambda p: p.update(extra=True))
     reject('custom-prediction-request', lambda p: p.pop('matchup'))
     reject('custom-prediction-request', lambda p: p['matchup'].update(season=None))
     reject('custom-prediction-request', lambda p: p['matchup'].update(season='2025'))

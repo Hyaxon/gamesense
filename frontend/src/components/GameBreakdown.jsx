@@ -1,4 +1,4 @@
-import PredictionRow from './PredictionRow'
+import GamePredictionRow from './GamePredictionRow'
 import { PredictionState } from '../utils/predictions'
 
 // Shown instead of model rows when no model results are available.
@@ -76,7 +76,7 @@ export default function GameBreakdown({ game }) {
       {models.length > 0 ? (
         <ul className="prediction-rows">
           {models.map((model) => (
-            <PredictionRow key={model.modelId} model={model} />
+            <GamePredictionRow key={model.modelId} model={model} />
           ))}
         </ul>
       ) : (

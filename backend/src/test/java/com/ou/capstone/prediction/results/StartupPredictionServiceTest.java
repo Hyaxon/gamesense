@@ -18,7 +18,9 @@ import com.ou.capstone.prediction.contract.Matchup;
 import com.ou.capstone.prediction.contract.PredictionMethod;
 import com.ou.capstone.prediction.orchestration.PredictionInputException;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrator;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
@@ -29,7 +31,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
 class StartupPredictionServiceTest {
-  private final InMemoryCanonicalDataStore data = new InMemoryCanonicalDataStore();
+  private final InMemoryCanonicalDataStore data =
+      new InMemoryCanonicalDataStore(Clock.fixed(Instant.EPOCH.minusSeconds(1), ZoneOffset.UTC));
   private final InMemoryPredictionResultStore results = new InMemoryPredictionResultStore();
   private final PredictionOrchestrator orchestrator = mock(PredictionOrchestrator.class);
   private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -92,6 +95,25 @@ class StartupPredictionServiceTest {
     assertThat(results.find("other-season")).isEmpty();
     verify(orchestrator, never()).predictGame("final");
     verify(orchestrator, never()).predictGame("other-season");
+  }
+
+  @Test
+  void skipsScheduledFeedEntriesThatHaveAlreadyStartedOrBecomePostponed() throws Exception {
+    for (Instant now : List.of(Instant.EPOCH, Instant.EPOCH.plusSeconds(86400))) {
+      InMemoryCanonicalDataStore liveData =
+          new InMemoryCanonicalDataStore(Clock.fixed(now, ZoneOffset.UTC));
+      liveData.load(List.of(), List.of(game("past-kickoff", 2026, GameStatus.SCHEDULED)));
+      @SuppressWarnings("unchecked")
+      ObjectProvider<PredictionOrchestrator> provider = mock(ObjectProvider.class);
+      when(provider.getIfAvailable()).thenReturn(orchestrator);
+      StartupPredictionService startup =
+          new StartupPredictionService(provider, liveData, results, true, executor);
+
+      awaitCompletion(startup.start(2026));
+
+      assertThat(results.find("past-kickoff")).isEmpty();
+    }
+    verify(orchestrator, never()).predictGame(any());
   }
 
   @Test
