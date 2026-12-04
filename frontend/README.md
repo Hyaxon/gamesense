@@ -47,25 +47,27 @@ The prototype prediction validator lives in `src/utils/predictionValidation.js`,
 
 ## Shared layout and routes
 
-`App.jsx` defines nested React Router routes beneath `MainLayout`. The layout renders `TopNavigation` and a main content container with an `Outlet` for the current page. The root URL redirects to `/games`, which renders `GamesPage`. Game History renders current-season final results at `/game-history`. Other routes currently leave the main content area blank, including unknown URLs.
+`App.jsx` defines nested React Router routes beneath `MainLayout`. The layout renders `TopNavigation` and a main content container with an `Outlet` for the current page. The root URL redirects to `/games`, which renders `GamesPage`. Game History renders current-season final results at `/game-history`, and the Custom Predictor renders at `/predictions`.
 
-| URL             | Navigation label                |
-| --------------- | ------------------------------- |
-| `/games`        | Games                           |
-| `/teams`        | Teams                           |
-| `/predictions`  | Custom Predictor                |
-| `/game-history` | Game History                    |
-| `/standings`    | Standings                       |
-| `/settings`     | Settings (gear icon on desktop) |
+Pages without a UI yet are disabled. They stay in the navigation, dimmed with a "Coming soon" tooltip, but are not links and have no route. Their URLs, and unknown URLs, redirect to `/games`.
 
-The main navigation labels and paths are defined in `src/routes.js`. To implement a page, add its route beneath `MainLayout` in `App.jsx` with the page component as its element, replacing the corresponding blank route. The shared container supplies the outer spacing: responsive side gutters from 16px to 32px, top and bottom padding from 16px to 24px, and a maximum width of 1640px. It fills the available height below the header. The global `--layout-spacing` variable also controls the gap between Games regions and their inner padding. Future pages control their own content and surfaces within these boundaries.
+| URL             | Navigation label                | Status   |
+| --------------- | ------------------------------- | -------- |
+| `/games`        | Games                           | Enabled  |
+| `/teams`        | Teams                           | Disabled |
+| `/predictions`  | Custom Predictor                | Enabled  |
+| `/game-history` | Game History                    | Enabled  |
+| `/standings`    | Standings                       | Disabled |
+| `/settings`     | Settings (gear icon on desktop) | Disabled |
+
+The navigation labels, paths, and `enabled` flags are defined in `src/routes.js`. To implement a page, set its `enabled` flag to `true` and add its component to `PAGES` in `App.jsx`. The shared container supplies the outer spacing: responsive side gutters from 16px to 32px, top and bottom padding from 16px to 24px, and a maximum width of 1640px. It fills the available height below the header. The global `--layout-spacing` variable also controls the gap between Games regions and their inner padding. Future pages control their own content and surfaces within these boundaries.
 
 At widths of 1088px and below, the navigation collapses behind a Menu button. Selecting a link closes the menu. Escape closes it and returns focus to the button. Active links have a visible indicator and `aria-current="page"`. Keyboard users can also use the skip-to-content link.
 
 For a manual layout check:
 
 1. Run `npm run dev` and visit the local URL.
-2. Navigate to every available route and confirm the header and active indicator. Games shows its two regions; the other pages remain blank.
+2. Navigate to every enabled route and confirm the header and active indicator. Confirm Teams, Standings, and Settings are dimmed and not clickable, and that visiting `/teams` directly returns to `/games`.
 3. Reload a route directly and use browser Back/Forward to verify navigation.
 4. Resize to desktop, tablet, and phone widths, including 320px. Confirm the Menu button reveals all links and the page has no horizontal overflow.
 5. Use Tab to reach the skip link and navigation. Verify visible focus and Escape behavior in the open mobile menu.
