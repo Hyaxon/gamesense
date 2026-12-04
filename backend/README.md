@@ -112,6 +112,8 @@ before testing loaded results. After ingestion succeeds, Java publishes live-sea
 to Python and stores the returned IDs. Start Python first; it can start without a snapshot
 file. Publication failures are logged without failing backend startup. Set
 `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false` to skip publishing while retaining ingestion.
+Java then predicts every scheduled game in each live season in the background (see
+[Startup predictions](#startup-predictions)).
 The store is rebuilt on every restart and has no scheduled refresh.
 
 To use an external dataset, set `GAMESENSE_INGESTION_HISTORICAL_LOCATION` to an absolute
@@ -132,7 +134,7 @@ To start without either data source:
 GAMESENSE_INGESTION_ENABLED=false ./mvnw spring-boot:run
 ```
 
-In that mode, `/games` returns `[]` until another caller loads data. Python is not required
+In that mode, `/api/games` returns `[]` until another caller loads data. Python is not required
 for the health or games endpoints. Stop the backend with `Ctrl+C`.
 
 ## Health Check
@@ -166,7 +168,7 @@ The backend can pull current-season college football data from the mentor-provid
 - The `Source*` records (in `ingestion/source/`) mirror the external format exactly (every value is a raw string). They are shared by the current-season and historical paths and stay separate from the domain models; the shared mapper in `ingestion/` converts them into `Team`/`Game`. See [Data Ingestion and Retrieval](#data-ingestion-and-retrieval).
 - The feed puts a small HTML stub in front of the JSON, so the client skips ahead to the first `{` before parsing.
 - Any failure (unreachable, timeout, non-2xx status, invalid JSON, or a response with no teams) is thrown as a `DataSourceException`, so callers can handle it. The startup runner lets this exception propagate, failing startup.
-- Loaded canonical games are exposed through `/games` and teams through `/teams`. There is no HTTP endpoint to trigger ingestion or return the raw feed.
+- Loaded canonical games are exposed through `/api/games` and teams through `/teams`. There is no HTTP endpoint to trigger ingestion or return the raw feed.
 
 ### Configuration
 
@@ -287,7 +289,7 @@ Used to verify that the backend service is available.
 
 ---
 
-### `GET /games`
+### `GET /api/games`
 
 Returns `200` with a JSON array of enriched game responses. No matches returns `[]`.
 All parameters are optional; multiple parameters combine with AND.
@@ -303,7 +305,7 @@ Malformed dates, unknown status values, and non-integer seasons return `400`.
 An unknown team ID returns an empty array. There is no pagination or explicit sorting.
 Games without a scheduled timestamp do not match a supplied date.
 
-### `GET /games/{gameId}`
+### `GET /api/games/{gameId}`
 
 Returns `200` with one game object, or `404` when the canonical ID is not stored.
 Use `id`, not `externalId`, from a listing response. Responses follow the
@@ -314,6 +316,9 @@ These include `id`, `name`, and `conference`, plus available optional fields suc
 `shortName` and `logoUrl`. If a team lookup is unavailable, that team object is omitted;
 `homeTeamId` and `awayTeamId` remain present. Embedded teams reflect the currently loaded
 team data, not historical names or conference membership at game time.
+Games queued by the [startup prediction job](#startup-predictions) also include
+`predictions`, with a `state` of `PENDING`, `AVAILABLE`, or `UNAVAILABLE` and one entry
+in `models` for each model that succeeded. Other games omit `predictions`.
 The internal Game model and its schema remain unchanged. Consumers validating HTTP
 responses must use GameResponse instead of Game. See the
 [example response](../shared/examples/game-response.json).
@@ -324,17 +329,17 @@ Run these in another terminal after starting the backend. Replace `GAME_ID` and 
 with IDs returned by the listing endpoint. Quote query URLs so the shell preserves `?` and `&`.
 
 ```bash
-curl -i 'http://localhost:8080/games'
-curl -i 'http://localhost:8080/games?date=2025-09-06&status=FINAL&season=2025'
-curl -i 'http://localhost:8080/games?teamId=TEAM_ID&season=2025'
-curl -i 'http://localhost:8080/games/GAME_ID'
-curl -i 'http://localhost:8080/games/nonexistent'
+curl -i 'http://localhost:8080/api/games'
+curl -i 'http://localhost:8080/api/games?date=2025-09-06&status=FINAL&season=2025'
+curl -i 'http://localhost:8080/api/games?teamId=TEAM_ID&season=2025'
+curl -i 'http://localhost:8080/api/games/GAME_ID'
+curl -i 'http://localhost:8080/api/games/nonexistent'
 ```
 
 For readable JSON, omit headers and pipe the body to a formatter:
 
 ```bash
-curl -s 'http://localhost:8080/games?season=2025' | python3 -m json.tool
+curl -s 'http://localhost:8080/api/games?season=2025' | python3 -m json.tool
 ```
 
 ### `GET /teams`
@@ -370,6 +375,19 @@ curl -i 'http://localhost:8080/teams/TEAM_ID'
 curl -i 'http://localhost:8080/teams/nonexistent'
 ```
 
+### Shared prediction model selections
+
+Scheduled-game predictions and `POST /predictions/custom` use the same
+`prediction.orchestration.models` list in `application.properties`. Define each
+index once, with the model ID, execution kind, and method from the Python registry.
+The method is required for custom request selection: Glicko-2 uses model ID
+`glicko2` and method `GLICKO2`. Simulation entries also specify default trials.
+
+XGBoost remains opt-in. After configuring its trained artifact in Python, append
+model index 5 with `model-id=xgboost-v1`, `execution-kind=DETERMINISTIC`, and
+`method=MACHINE_LEARNING`. Do not add a second list for custom predictions or
+reuse an existing index; those properties would overwrite the scheduled-game defaults.
+
 ## Architecture
 
 Spring creates one reusable `PythonPredictionClient`. Backend services inject it
@@ -386,6 +404,7 @@ data by default but does not send a prediction execution request.
 | `PREDICTION_SERVICE_CONNECT_TIMEOUT` | `2s`                    |
 | `PREDICTION_SERVICE_REQUEST_TIMEOUT` | `30s`                   |
 | `PREDICTION_SNAPSHOT_PUBLISH_ENABLED` | `true` |
+| `PREDICTION_STARTUP_ENABLED` | `true` |
 | `PREDICTION_SNAPSHOT_FALLBACK_SEASON` | `0` (disabled) |
 | `PREDICTION_SNAPSHOT_FALLBACK_ID` | Empty (disabled) |
 
@@ -407,6 +426,28 @@ See the [connectivity guide](../docs/architecture/prediction-service-connectivit
 for constructor injection, response/error handling, automated coverage, and a
 reproducible local Java-to-Python smoke check. Client tests run a local test server
 and do not require Python.
+
+---
+
+## Startup predictions
+
+After ingestion and snapshot publication, `StartupPredictionService` runs the configured
+models once for every `SCHEDULED` game in each live season. It runs on one background
+thread, so the backend starts and serves games while predictions are calculated.
+Results are stored in memory by game ID (`InMemoryPredictionResultStore`) and returned
+in the games endpoints' `predictions` field:
+
+| State | Meaning |
+| --- | --- |
+| `PENDING` | Queued; the job has not reached this game yet. |
+| `AVAILABLE` | At least one model succeeded. Failed models are left out of `models`. |
+| `UNAVAILABLE` | No model succeeded, for example because Python is down or publication failed. |
+
+Completed games, other seasons, and all games when the job is disabled have no
+`predictions` field. Set `PREDICTION_STARTUP_ENABLED=false` (or disable orchestration)
+to skip the job. Results are lost on restart and are not recalculated when game data
+changes (#65). See the
+[decision record](../docs/decisions/2026-11-15-embedded-game-predictions.md).
 
 ---
 
@@ -535,13 +576,14 @@ It is omitted when no prediction succeeded. See
 The request errors only when every execution fails, using the table below for the
 first failure.
 
-Each model must be registered in Python and declare its `method`:
+Each model must be registered in Python and declare its `method`. For example,
+the existing coin-flip entry in the shared list is:
 
 ```properties
-prediction.orchestration.models[0].model-id=coin-flip-v1
-prediction.orchestration.models[0].execution-kind=SIMULATION
-prediction.orchestration.models[0].trials=1000
-prediction.orchestration.models[0].method=RANDOM
+prediction.orchestration.models[4].model-id=coin-flip-v1
+prediction.orchestration.models[4].execution-kind=SIMULATION
+prediction.orchestration.models[4].trials=1000
+prediction.orchestration.models[4].method=RANDOM
 ```
 
 Errors use the shared `ErrorResponse` body. Execution rows apply only when every
