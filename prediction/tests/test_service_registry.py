@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 from xgboost import XGBClassifier
 
-from gamesense_prediction.contracts import PredictionMethod
+from gamesense_prediction.contracts import ExecutionKind, PredictionMethod
 from gamesense_prediction.execution_helpers import new_identifier
 from gamesense_prediction.execution_validation import SchemaCatalog
 from gamesense_prediction.models.xgboost import XGBoostModel
@@ -133,14 +133,33 @@ def test_backend_model_selections_are_registered():
     properties = (
         Path(__file__).parents[2] / "backend/src/main/resources/application.properties"
     )
-    selected = {
-        line.split("=", 1)[1].strip()
-        for line in properties.read_text().splitlines()
-        if re.fullmatch(r"prediction\.orchestration\.models\[\d+\]\.model-id=.*", line)
-    }
+    selections = {}
+    for line in properties.read_text().splitlines():
+        match = re.fullmatch(
+            r"prediction\.orchestration\.models\[(\d+)\]\.([\w-]+)=(.*)", line
+        )
+        if match is None:
+            continue
+        index, field, value = match.groups()
+        selection = selections.setdefault(int(index), {})
+        assert field not in selection, f"Duplicate model property: {line}"
+        selection[field] = value.strip()
 
-    assert selected
-    assert selected <= set(build_registry(None).entries)
+    assert selections
+    assert sorted(selections) == list(range(len(selections)))
+    registry = build_registry(None)
+    model_ids = [selection["model-id"] for selection in selections.values()]
+    assert len(model_ids) == len(set(model_ids))
+    for selection in selections.values():
+        entry = registry.get(selection["model-id"])
+        assert entry is not None, f"Unregistered default: {selection['model-id']}"
+        assert PredictionMethod(selection["method"]) == entry.descriptor.method
+        kind = ExecutionKind(selection["execution-kind"])
+        assert kind in entry.descriptor.supported_execution_kinds
+        if kind == ExecutionKind.SIMULATION:
+            assert 1 <= int(selection["trials"]) <= 100_000
+        else:
+            assert "trials" not in selection
 
 
 def test_unregistered_xgboost_returns_not_found_over_http(http_client):
