@@ -9,6 +9,7 @@ import com.ou.capstone.domain.Team;
 import com.ou.capstone.prediction.client.PredictionServiceConfiguration;
 import com.ou.capstone.prediction.client.PythonPredictionClient;
 import com.ou.capstone.prediction.contract.ExecutionKind;
+import com.ou.capstone.prediction.contract.PredictionMethod;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -179,6 +180,60 @@ class PredictionOrchestrationConfigurationTest {
         .run(
             context ->
                 assertThat(context).hasNotFailed().hasSingleBean(PredictionOrchestrator.class));
+  }
+
+  @Test
+  void applicationPropertiesEnableDefaultModelSelections() throws Exception {
+    ResourcePropertySource applicationProperties =
+        new ResourcePropertySource(new ClassPathResource("application.properties"));
+    runner
+        .withInitializer(
+            context -> context.getEnvironment().getPropertySources().addLast(applicationProperties))
+        .withBean(PredictionDataProvider.class, UnusedDataProvider::new)
+        .run(
+            context -> {
+              assertThat(context).hasNotFailed().hasSingleBean(PredictionOrchestrator.class);
+              assertThat(
+                      context
+                          .getBean(PredictionOrchestrationConfiguration.Properties.class)
+                          .toSelections())
+                  .containsExactly(
+                      new ModelSelection(
+                          "elo-v1",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.ELO),
+                      new ModelSelection(
+                          "glicko2",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.GLICKO2),
+                      new ModelSelection(
+                          "bradley-terry-v1",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.BRADLEY_TERRY),
+                      new ModelSelection(
+                          "monte-carlo-v1",
+                          ExecutionKind.SIMULATION,
+                          null,
+                          null,
+                          10000,
+                          PredictionMethod.MONTE_CARLO),
+                      new ModelSelection(
+                          "coin-flip-v1",
+                          ExecutionKind.SIMULATION,
+                          null,
+                          null,
+                          1000,
+                          PredictionMethod.RANDOM));
+            });
   }
 
   private static final class UnusedDataProvider implements PredictionDataProvider {

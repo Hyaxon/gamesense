@@ -109,6 +109,11 @@ def main():
     validators['game-response'].validate(examples['game'])
     checks = []
 
+    # An omitted methods list is a valid "all methods" request.
+    all_methods = copy.deepcopy(examples['custom-prediction-request'])
+    all_methods.pop('methods')
+    validators['custom-prediction-request'].validate(all_methods)
+
     def reject(name, mutate):
         payload = copy.deepcopy(examples[name])
         mutate(payload)
@@ -120,6 +125,20 @@ def main():
     reject('game-response', lambda p: p.update(homeTeam=None))
     reject('game-response', lambda p: p.update(extra=True))
     reject('game-response', lambda p: p.pop('homeTeamId'))
+    reject('game-response', lambda p: p.update(predictions=None))
+    reject('game-predictions', lambda p: p.update(state='UNKNOWN'))
+    reject('game-predictions', lambda p: p.update(models=[]))
+    reject('game-predictions', lambda p: p.update(state='PENDING'))
+    reject('game-predictions', lambda p: p.pop('models'))
+    reject('game-predictions', lambda p: p['models'][0].pop('displayName'))
+    reject('game-predictions', lambda p: p['models'][0].update(extra=True))
+    reject('game-predictions', lambda p: p.update(state='UNAVAILABLE', models=[], aggregate=examples['aggregated-prediction-outcome']))
+    for state in ['PENDING', 'UNAVAILABLE']:
+        validators['game-predictions'].validate({'state': state, 'models': []})
+    validators['game-predictions'].validate({**examples['game-predictions'], 'aggregate': examples['aggregated-prediction-outcome']})
+
+    reject('team-response', lambda p: p.pop('conference'))
+    reject('team-response', lambda p: p.update(extra=True))
     reject('custom-prediction-request', lambda p: p.pop('matchup'))
     reject('custom-prediction-request', lambda p: p['matchup'].update(season=None))
     reject('custom-prediction-request', lambda p: p['matchup'].update(season='2025'))

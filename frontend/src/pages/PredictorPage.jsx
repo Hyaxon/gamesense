@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import PredictionMethods from '../components/PredictionMethods'
 import {
-  calculateSeasonStats,
-  getAvailableSeasons,
-  getTeamHomeStates,
-  getTeams,
-  predictMatchup,
-} from '../utils/teamStats'
+  MOCK_AGGREGATE,
+  MOCK_PREDICTIONS,
+  MOCK_TEAM_A,
+  MOCK_TIERS,
+} from '../mock/predictionMethodsMock'
 import './PredictorPage.css'
 
 function formatPercentage(value) {
@@ -307,7 +306,7 @@ export default function PredictorPage() {
             <div>
               <h2 id="results-title">2. Your Prediction</h2>
               <p className="region-description">
-                {generatedPrediction?.matchupDescription || matchupDescription}
+                [A] vs [B] · [Year] season · [Venue]
               </p>
             </div>
           </div>
@@ -419,19 +418,16 @@ export default function PredictorPage() {
 
         <section
           className="predictor-region models-region"
-          aria-labelledby="models-title"
+          aria-labelledby="methods-title"
         >
-          <div className="predictor-section-heading">
-            <div>
-              <h2 id="models-title">How the estimate works</h2>
-            </div>
-          </div>
-          <p className="region-description prediction-method-description">
-            Completed games are processed chronologically to update each
-            team&apos;s Elo rating. The matchup probability compares those
-            ratings and includes a home-field adjustment. Season records and
-            points scored/conceded are shown alongside the estimate.
-          </p>
+          {/* Mock data until the page is connected to the Predictions API (#69) */}
+          <PredictionMethods
+            teamA={MOCK_TEAM_A}
+            status="ready"
+            predictions={MOCK_PREDICTIONS}
+            aggregate={MOCK_AGGREGATE}
+            tiers={MOCK_TIERS}
+          />
         </section>
       </div>
     </div>
