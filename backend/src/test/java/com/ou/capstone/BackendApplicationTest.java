@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.ou.capstone.data.InMemoryCanonicalDataStore;
+import com.ou.capstone.datasource.DataSourceException;
 import com.ou.capstone.domain.Game;
 import com.ou.capstone.domain.GameStatus;
 import com.ou.capstone.ingestion.IngestionResult;
@@ -103,7 +104,25 @@ class BackendApplicationTest {
   }
 
   @Test
-  void ingestionFailureStillStopsStartup() {
+  void unavailableCurrentSeasonFeedStillLoadsHistoricalData() throws Exception {
+    var current = currentService();
+    var historical = mock(HistoricalIngestionService.class);
+    when(current.loadCurrentSeason()).thenThrow(new DataSourceException("Feed unavailable"));
+
+    new BackendApplication(
+            current,
+            historical,
+            publisher,
+            true,
+            new ClassPathResource("historical/Schedule-2025.json"))
+        .run(new DefaultApplicationArguments());
+
+    verify(historical).loadStream(any(InputStream.class));
+    verifyNoInteractions(publisher);
+  }
+
+  @Test
+  void unexpectedCurrentSeasonIngestionFailureStillStopsStartup() {
     var current = currentService();
     var historical = mock(HistoricalIngestionService.class);
     when(current.loadCurrentSeason()).thenThrow(new IllegalStateException("Feed failed"));

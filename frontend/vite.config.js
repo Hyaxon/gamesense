@@ -4,6 +4,11 @@ import { defineConfig } from 'vitest/config'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      '/games': 'http://localhost:8080',
+    },
+  },
   test: {
     include: ['tests/**/*.test.{js,jsx}'],
   },

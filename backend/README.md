@@ -103,14 +103,14 @@ http://localhost:8080
 ---
 
 Startup ingestion is enabled by default. `BackendApplication` implements `ApplicationRunner`
-and loads the live current-season feed first, then the packaged historical dataset.
+and attempts to load the live current-season feed, then loads the packaged historical dataset.
 Maven copies `data/historical/Schedule-2025.json` into the application classpath at build time,
-so historical loading does not depend on the launch directory. Network access is still required
-for the live feed. An ingestion error fails startup;
-if the live fetch fails, the historical load is not attempted. Wait for startup to complete
-before testing loaded results. After ingestion succeeds, Java publishes live-season snapshots
-to Python and stores the returned IDs. Start Python first; it can start without a snapshot
-file. Publication failures are logged without failing backend startup. Set
+so historical loading does not depend on the launch directory. If the live feed is unavailable
+or returns unusable data, the backend logs a warning and continues with historical data; failures
+loading the historical dataset still fail startup. Wait for startup to complete before testing
+loaded results. After live ingestion succeeds, Java publishes live-season snapshots to Python and
+stores the returned IDs. Start Python first; it can start without a snapshot file. Publication
+failures are logged without failing backend startup. Set
 `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false` to skip publishing while retaining ingestion.
 The store is rebuilt on every restart and has no scheduled refresh.
 

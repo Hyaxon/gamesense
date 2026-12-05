@@ -61,19 +61,6 @@
   font-size: 0.6875rem;
 }
 
-.section-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  color: #285bb5;
-  background: #edf3ff;
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-
 .matchup-selectors {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -107,24 +94,130 @@
   font: inherit;
 }
 
+.team-selector select:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.matchup-options {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.7fr) minmax(20rem, 2fr) auto;
+  align-items: end;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  margin-top: 1.25rem;
+}
+
+.season-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.season-selector select {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  color: #263248;
+  background: #fbfcfd;
+  font: inherit;
+}
+
+.season-selector select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.site-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-self: end;
+  gap: 0.25rem;
+  min-width: 0;
+  min-height: 2.8rem;
+  padding: 0.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.85rem;
+  background: #edf1f7;
+}
+
+.site-selector button {
+  min-width: 0;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.65rem;
+  color: #5c6878;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease;
+}
+
+.site-selector button.selected {
+  color: #173c79;
+  background: var(--color-surface);
+  box-shadow: 0 1px 4px rgb(22 38 62 / 16%);
+}
+
+.site-selector button:focus-visible,
+.generate-prediction-button:focus-visible {
+  outline: 3px solid #7da8f4;
+  outline-offset: 2px;
+}
+
+.generate-prediction-button {
+  align-self: end;
+  min-height: 2.8rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 0.75rem;
+  color: #fff;
+  background: #285bb5;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.generate-prediction-button:hover:not(:disabled) {
+  background: #1d478f;
+}
+
+.generate-prediction-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .matchup-divider {
-  padding-bottom: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
   color: #8a96a5;
+  background: #f0f2f5;
   font-size: 0.75rem;
   font-weight: 800;
+  transform: translateY(-0.5rem);
 }
 
 .region-description {
   margin: 0.65rem 0 1.25rem;
   color: var(--color-muted);
   font-size: 0.9rem;
-}
-
-.model-options {
-  min-height: 5rem;
-  border: 1px dashed #d5dce5;
-  border-radius: 0.75rem;
-  background: #fbfcfd;
 }
 
 .prediction-empty-state {
@@ -164,9 +257,140 @@
   color: var(--color-muted);
 }
 
+.prediction-result {
+  margin-top: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid #d5dce5;
+  border-radius: 1rem;
+  background: #fbfcfd;
+}
+
+.prediction-method-label {
+  margin: 0;
+  color: #285bb5;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.prediction-result > h3 {
+  margin: 0.6rem 0 0;
+  color: #08091f;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+
+.prediction-probabilities {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.probability-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.probability-team {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  color: #263248;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.probability-team.left {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.probability-team.right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.probability-team strong {
+  font-size: 1.05rem;
+}
+
+.probability-track {
+  height: 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dce5f2;
+}
+
+.probability-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #285bb5;
+  transition: width 180ms ease;
+}
+
+.probability-caption {
+  margin: 0;
+  color: #737d8b;
+  font-size: 0.78rem;
+}
+
+.team-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.team-stats {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.team-stats h3 {
+  margin: 0 0 0.5rem;
+  color: #08091f;
+  font-size: 1rem;
+}
+
+.team-stats p,
+.team-stats-unavailable {
+  margin: 0.3rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.prediction-disclaimer {
+  margin: 1.25rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.prediction-method-description {
+  max-width: 55rem;
+  margin-bottom: 0;
+  line-height: 1.6;
+}
+
 @media (max-width: 64rem) {
   .predictor-region {
     border-radius: 18px;
+  }
+
+  .matchup-options {
+    grid-template-columns: minmax(9rem, 0.65fr) minmax(18rem, 1.5fr);
+    align-items: end;
+  }
+
+  .generate-prediction-button {
+    grid-column: 2;
+    justify-self: end;
   }
 }
 
@@ -178,7 +402,32 @@
   }
 
   .matchup-divider {
+    transform: none;
     padding: 0;
     text-align: center;
+  }
+
+  .matchup-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .generate-prediction-button {
+    grid-column: auto;
+    justify-self: stretch;
+  }
+
+  .site-selector button {
+    padding: 0.45rem 0.3rem;
+    font-size: 0.72rem;
+  }
+
+  .matchup-divider {
+    justify-self: center;
+  }
+
+  .team-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
