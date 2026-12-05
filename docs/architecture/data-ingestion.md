@@ -86,13 +86,13 @@ After startup ingestion succeeds, the backend builds and publishes a snapshot fo
 
 `POST /snapshots` receives the payload without `dataSnapshotId`. Python returns a versioned ID such as `season-2026-<uuid>`. Java stores that exact ID by season only after a successful response, and prediction orchestration uses it in `ModelExecutionRequest`. Loading games alone no longer creates a snapshot reference.
 
-Publication failures are logged and do not stop backend startup or game endpoints. Ingestion failures still stop startup. Set `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false` to disable publishing. For file-based development, configure both `PREDICTION_SNAPSHOT_FALLBACK_SEASON` and `PREDICTION_SNAPSHOT_FALLBACK_ID` to match a file loaded by Python; canonical Java teams and games must also match that dataset. An acknowledged publication takes precedence over the fallback.
+Publication failures are logged and do not stop backend startup or game endpoints. If the live feed is unavailable or unusable, startup logs a warning, loads the historical dataset, and skips live-season snapshot publication. Historical dataset load failures still stop startup. Set `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false` to disable publishing. For file-based development, configure both `PREDICTION_SNAPSHOT_FALLBACK_SEASON` and `PREDICTION_SNAPSHOT_FALLBACK_ID` to match a file loaded by Python; canonical Java teams and games must also match that dataset. An acknowledged publication takes precedence over the fallback.
 
 Python snapshots and Java's selected IDs are held in memory. Run Python with one worker. A Python restart loses published data; restart the backend after Python to republish it. Automatic refresh, restart recovery, durable storage, and historical-season publication are outside this startup flow.
 
 ## Loading
 
-At startup, `BackendApplication` loads the live feed and then the packaged historical dataset before publishing live-season snapshots. Set `GAMESENSE_INGESTION_ENABLED=false` to skip this startup flow. The ingestion services also support explicit loading; there is no scheduled refresh.
+At startup, `BackendApplication` attempts the live feed, loads the packaged historical dataset, and publishes snapshots for seasons successfully loaded from the live feed. A live-feed failure does not prevent historical data from loading. Set `GAMESENSE_INGESTION_ENABLED=false` to skip this startup flow. The ingestion services also support explicit loading; there is no scheduled refresh.
 
 ```java
 IngestionResult historicalResult = historicalIngestionService.loadFile(path);

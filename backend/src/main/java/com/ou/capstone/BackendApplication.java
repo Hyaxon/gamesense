@@ -1,11 +1,13 @@
 package com.ou.capstone;
 
+import com.ou.capstone.datasource.DataSourceException;
 import com.ou.capstone.domain.Game;
 import com.ou.capstone.ingestion.currentseason.CurrentSeasonIngestionService;
 import com.ou.capstone.ingestion.historical.HistoricalIngestionService;
 import com.ou.capstone.prediction.results.StartupPredictionService;
 import com.ou.capstone.prediction.snapshot.SnapshotPublicationService;
 import java.io.IOException;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,13 +64,24 @@ public class BackendApplication implements ApplicationRunner {
     if (!ingestionEnabled) {
       return;
     }
-    var currentSeason = currentSeasonIngestionService.loadCurrentSeason();
+    List<Integer> currentSeasons;
+    try {
+      currentSeasons =
+          currentSeasonIngestionService.loadCurrentSeason().games().stream()
+              .map(Game::season)
+              .distinct()
+              .toList();
+    } catch (DataSourceException error) {
+      LOGGER.warn("Current-season feed unavailable; continuing with historical data.", error);
+      currentSeasons = List.of();
+    }
+
     try (var input = historicalData.getInputStream()) {
       historicalIngestionService.loadStream(input);
     }
     // Use the live feed's seasons rather than the calendar year (a season can cross New Year).
     // Historical-only seasons are loaded for browsing, but are not published by this flow.
-    for (int season : currentSeason.games().stream().map(Game::season).distinct().toList()) {
+    for (int season : currentSeasons) {
       try {
         snapshotPublicationService.publishSeason(season);
       } catch (Exception error) {
