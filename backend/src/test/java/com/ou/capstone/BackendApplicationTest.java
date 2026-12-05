@@ -120,12 +120,13 @@ class BackendApplicationTest {
             current,
             historical,
             publisher,
+            startup,
             true,
             new ClassPathResource("historical/Schedule-2025.json"))
         .run(new DefaultApplicationArguments());
 
     verify(historical).loadStream(any(InputStream.class));
-    verifyNoInteractions(publisher);
+    verifyNoInteractions(publisher, startup);
   }
 
   @Test

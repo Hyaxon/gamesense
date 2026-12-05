@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react'
 import PredictionMethods from '../components/PredictionMethods'
 import {
   MOCK_AGGREGATE,
@@ -5,6 +6,13 @@ import {
   MOCK_TEAM_A,
   MOCK_TIERS,
 } from '../mock/predictionMethodsMock'
+import {
+  calculateSeasonStats,
+  getAvailableSeasons,
+  getTeamHomeStates,
+  getTeams,
+  predictMatchup,
+} from '../utils/teamStats'
 import './PredictorPage.css'
 
 function formatPercentage(value) {
@@ -306,7 +314,7 @@ export default function PredictorPage() {
             <div>
               <h2 id="results-title">2. Your Prediction</h2>
               <p className="region-description">
-                [A] vs [B] · [Year] season · [Venue]
+                {generatedPrediction?.matchupDescription || matchupDescription}
               </p>
             </div>
           </div>

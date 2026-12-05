@@ -50,9 +50,9 @@ public class BackendApplication implements ApplicationRunner {
   /**
    * Loads the live current season, then the 2025 historical file into the shared in-memory store.
    * Reloads on every startup because the in-memory store does not survive a process restart. The
-   * historical resource defaults to the packaged dataset, independent of working directory. An
-   * ingestion failure propagates and causes startup to fail; if the live load fails, the historical
-   * load is not attempted. Snapshot publication follows successful ingestion but is best-effort, so
+   * historical resource defaults to the packaged dataset, independent of working directory. If the
+   * live feed is unavailable, startup continues with historical data; historical load failures
+   * still fail startup. Snapshot publication follows successful ingestion but is best-effort, so
    * prediction-service availability does not determine whether game endpoints can start. Startup
    * predictions then run in the background for each live season's scheduled games.
    *
