@@ -15,4 +15,13 @@ public interface PredictionResultStore {
 
   /** Replaces any predictions already stored for the game. */
   void save(String gameId, GamePredictions predictions);
+
+  /**
+   * Stores predictions from the season replay unless the game already has predictions made before
+   * kickoff, which a replay must never replace. Replaces earlier replayed predictions.
+   *
+   * @return whether the predictions were stored
+   * @throws IllegalArgumentException if the predictions are not from the replay
+   */
+  boolean saveReplayed(String gameId, GamePredictions predictions);
 }

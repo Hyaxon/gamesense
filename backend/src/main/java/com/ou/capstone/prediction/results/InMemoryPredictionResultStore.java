@@ -22,4 +22,18 @@ public class InMemoryPredictionResultStore implements PredictionResultStore {
         Objects.requireNonNull(gameId, "gameId"),
         Objects.requireNonNull(predictions, "predictions"));
   }
+
+  @Override
+  public boolean saveReplayed(String gameId, GamePredictions predictions) {
+    Objects.requireNonNull(gameId, "gameId");
+    if (!Objects.requireNonNull(predictions, "predictions").fromReplay()) {
+      throw new IllegalArgumentException("Only replayed predictions can be saved as replayed.");
+    }
+    // Check and write atomically, so a pregame prediction stored concurrently is never replaced.
+    GamePredictions stored =
+        this.predictions.compute(
+            gameId,
+            (id, existing) -> existing == null || existing.fromReplay() ? predictions : existing);
+    return stored == predictions;
+  }
 }

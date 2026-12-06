@@ -4,6 +4,7 @@ import com.ou.capstone.data.CanonicalDataProvider;
 import com.ou.capstone.domain.Game;
 import com.ou.capstone.domain.GameStatus;
 import com.ou.capstone.domain.Team;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +25,55 @@ public class PredictionSnapshotBuilder {
   }
 
   public SnapshotPublishRequest build(int season) {
+    return build(season, dataProvider.findGames(season), Map.of());
+  }
+
+  /**
+   * Builds the season as it stood at a cutoff, for the season replay. Every game and team is kept,
+   * so any game of the season can be predicted, but games scheduled at or after the cutoff are sent
+   * as SCHEDULED with no result. Python's history therefore holds only games completed before the
+   * cutoff, exactly as a snapshot published then would have.
+   *
+   * @param label short description recorded in the snapshot's provenance, such as the replay week
+   */
+  public SnapshotPublishRequest buildAsOf(int season, Instant cutoff, String label) {
+    Objects.requireNonNull(cutoff, "cutoff");
+    List<Game> games =
+        dataProvider.findGames(season).stream()
+            .map(
+                game ->
+                    game.scheduledAt() != null && game.scheduledAt().isBefore(cutoff)
+                        ? game
+                        : withoutResult(game))
+            .toList();
+    return build(
+        season, games, Map.of("asOf", cutoff.toString(), "replay", Objects.toString(label, "")));
+  }
+
+  // The game as it was listed before it was played. A game without a time cannot be placed before
+  // the cutoff, so it never contributes a result either.
+  private static Game withoutResult(Game game) {
+    return new Game(
+        game.id(),
+        game.externalId(),
+        game.season(),
+        game.week(),
+        game.homeTeamId(),
+        game.awayTeamId(),
+        game.venue(),
+        game.isNeutralSite(),
+        game.scheduledAt(),
+        GameStatus.SCHEDULED,
+        null,
+        null,
+        null);
+  }
+
+  private SnapshotPublishRequest build(
+      int season, List<Game> games, Map<String, String> extraProvenance) {
     if (season < 1) {
       throw new IllegalArgumentException("Snapshot season must be positive.");
     }
-    List<Game> games = dataProvider.findGames(season);
     if (games.isEmpty()) {
       throw new IllegalArgumentException("No games available for season " + season);
     }
@@ -45,11 +91,10 @@ public class PredictionSnapshotBuilder {
                     .orElseThrow(() -> invalidGame(game, "Team is unavailable: " + id)));
       }
     }
-    return new SnapshotPublishRequest(
-        season,
-        Map.of("source", "backend-canonical-data-store"),
-        List.copyOf(teams.values()),
-        games);
+    Map<String, String> provenance = new LinkedHashMap<>();
+    provenance.put("source", "backend-canonical-data-store");
+    provenance.putAll(extraProvenance);
+    return new SnapshotPublishRequest(season, provenance, List.copyOf(teams.values()), games);
   }
 
   // IN_PROGRESS, POSTPONED, and CANCELLED retain their supplied fields. Python accepts

@@ -16,10 +16,16 @@ import java.util.Objects;
  * AVAILABLE when at least one model succeeded and UNAVAILABLE when none did. The aggregate is the
  * consensus of the successful models. It is present only for AVAILABLE games and stays with the
  * game after it becomes FINAL, so Game History can score the pregame pick.
+ *
+ * <p>replay is present only for predictions the season replay made after the game was played, using
+ * only games from earlier weeks. Predictions made before kickoff have no replay.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record GamePredictions(
-    PredictionState state, List<ModelPrediction> models, AggregatedPredictionOutcome aggregate) {
+    PredictionState state,
+    List<ModelPrediction> models,
+    AggregatedPredictionOutcome aggregate,
+    ReplayProvenance replay) {
   /** Games use the configured model weights; see the consensus weights ADR. */
   static final AggregationStrategy CONSENSUS_STRATEGY = AggregationStrategy.WEIGHTED_AVERAGE;
 
@@ -34,8 +40,13 @@ public record GamePredictions(
     }
   }
 
+  public GamePredictions(
+      PredictionState state, List<ModelPrediction> models, AggregatedPredictionOutcome aggregate) {
+    this(state, models, aggregate, null);
+  }
+
   public GamePredictions(PredictionState state, List<ModelPrediction> models) {
-    this(state, models, null);
+    this(state, models, null, null);
   }
 
   public static GamePredictions pending() {
@@ -75,5 +86,16 @@ public record GamePredictions(
     AggregatedPredictionOutcome aggregate =
         aggregator == null ? null : aggregator.aggregate(result, CONSENSUS_STRATEGY).orElse(null);
     return new GamePredictions(PredictionState.AVAILABLE, models, aggregate);
+  }
+
+  /** The same predictions, marked as produced by the season replay. */
+  public GamePredictions replayed(ReplayProvenance provenance) {
+    return new GamePredictions(
+        state, models, aggregate, Objects.requireNonNull(provenance, "provenance"));
+  }
+
+  /** True for predictions the season replay made; false for those made before kickoff. */
+  public boolean fromReplay() {
+    return replay != null;
   }
 }

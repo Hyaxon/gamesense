@@ -411,6 +411,8 @@ data by default but does not send a prediction execution request.
 | `PREDICTION_SERVICE_REQUEST_TIMEOUT` | `30s`                   |
 | `PREDICTION_SNAPSHOT_PUBLISH_ENABLED` | `true` |
 | `PREDICTION_STARTUP_ENABLED` | `true` |
+| `PREDICTION_REPLAY_ENABLED` | `true` |
+| `PREDICTION_REPLAY_MIN_TEAM_GAMES` | `1` |
 | `PREDICTION_SNAPSHOT_FALLBACK_SEASON` | `0` (disabled) |
 | `PREDICTION_SNAPSHOT_FALLBACK_ID` | Empty (disabled) |
 
@@ -449,11 +451,26 @@ in the games endpoints' `predictions` field:
 | `AVAILABLE` | At least one model succeeded. Failed models are left out of `models`. |
 | `UNAVAILABLE` | No model succeeded, for example because Python is down or publication failed. |
 
-Completed games, other seasons, and all games when the job is disabled have no
-`predictions` field. Set `PREDICTION_STARTUP_ENABLED=false` (or disable orchestration)
-to skip the job. Results are lost on restart and are not recalculated when game data
-changes (#65). See the
+Completed games are covered by the season replay below. Set
+`PREDICTION_STARTUP_ENABLED=false` (or disable orchestration) to skip the job. Results
+are lost on restart and are not recalculated when game data changes (#65). See the
 [decision record](../docs/decisions/2026-11-15-embedded-game-predictions.md).
+
+## Season replay
+
+`SeasonReplayService` gives every completed game in every loaded season the
+prediction it would have had before kickoff. It replays each season week by week,
+newest season first. For each week it publishes an as-of snapshot holding only
+earlier weeks' results, then predicts that week's games against it. Replayed
+predictions carry a `replay` object (`asOfWeek`, `asOf`, `dataSnapshotId`) and never
+replace a prediction made before kickoff. Games whose teams have no earlier results
+are `UNAVAILABLE`. XGBoost is left out of 2025, the season its packaged artifact was
+trained on (`prediction.replay.trained-through.xgboost-v1`).
+
+The replay runs on its own background thread. On the real data it took about 9 minutes
+for both seasons on a laptop, with the current season done in about 4. Set `PREDICTION_REPLAY_ENABLED=false` to skip it. See the
+[architecture guide](../docs/architecture/season-replay.md) and the
+[decision record](../docs/decisions/2026-12-04-season-replay.md).
 
 ---
 

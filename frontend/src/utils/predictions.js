@@ -37,10 +37,16 @@ function pick(winnerTeamId, confidence, homeTeam, awayTeam) {
 /**
  * Maps a GameResponse `predictions` object for display. Models keep the API
  * order. The consensus is present only when the API returns an aggregate.
+ * `replay` marks predictions made by the season replay rather than before kickoff.
  */
 export function mapPredictions(predictions, homeTeam, awayTeam) {
   if (!predictions) {
-    return { state: PredictionState.NONE, models: [], consensus: null }
+    return {
+      state: PredictionState.NONE,
+      models: [],
+      consensus: null,
+      replay: null,
+    }
   }
   const models = (predictions.models ?? []).map((model) => {
     const details = METHOD_DETAILS[model.prediction.method] ?? FALLBACK_DETAILS
@@ -61,6 +67,9 @@ export function mapPredictions(predictions, homeTeam, awayTeam) {
   return {
     state: predictions.state,
     models,
+    // Present when the season replay made the prediction after the game, from
+    // earlier weeks' results only (#138).
+    replay: predictions.replay ? { week: predictions.replay.asOfWeek } : null,
     consensus: aggregate
       ? pick(
           aggregate.predictedWinnerTeamId,

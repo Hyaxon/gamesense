@@ -370,7 +370,8 @@ Unknown response fields are rejected. HTTP consumers should validate against
 `game-response.schema.json`; the canonical `game.schema.json` is unchanged.
 
 Optional `predictions` follows `game-predictions.schema.json`. It is present only for
-games queued by the startup prediction job, and is omitted otherwise.
+games queued by the startup prediction job or the [season replay](season-replay.md),
+and is omitted otherwise.
 
 | Field | Type / structure | Required | Constraints |
 |---|---|---|---|
@@ -381,13 +382,20 @@ games queued by the startup prediction job, and is omitted otherwise.
 | `models[].prediction` | `single-prediction-result.schema.json` | yes | |
 | `models[].simulation` | `simulation-outcome.schema.json` | no | simulation models only |
 | `aggregate` | `aggregated-prediction-outcome.schema.json` | no | `AVAILABLE` only; `WEIGHTED_AVERAGE` consensus; omitted when no weighted model succeeded |
+| `replay` | object | no | present only for predictions made by the season replay |
+| `replay.asOfWeek` | integer | yes | ≥ 1; the game's season week |
+| `replay.asOf` | UTC date-time | yes | start of that week; models saw only games completed before it |
+| `replay.dataSnapshotId` | non-blank string | no | the as-of snapshot used; absent while `PENDING` or when publication failed |
 
 Only successful model results are returned; failed models are left out. The
 aggregate combines only successful models with a configured weight, and its
 `contributingResultIds` reference their `prediction.id` values. It is kept with the
-game's pregame prediction after the game becomes `FINAL`. See the decision records
+game's pregame prediction after the game becomes `FINAL`. Predictions without `replay`
+were made before kickoff; those with `replay` were made after the game from earlier
+weeks' results only, and never replace a prediction made before kickoff. See the decision records
 for [embedded predictions](../decisions/2026-11-15-embedded-game-predictions.md) and
-[consensus weights](../decisions/2026-12-03-mvp-consensus-weights.md), and
+[consensus weights](../decisions/2026-12-03-mvp-consensus-weights.md),
+[the season replay](../decisions/2026-12-04-season-replay.md), and
 [game-response.json](../../shared/examples/game-response.json).
 
 ### TeamResponse

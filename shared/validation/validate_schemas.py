@@ -136,6 +136,12 @@ def main():
     for state in ['PENDING', 'UNAVAILABLE']:
         validators['game-predictions'].validate({'state': state, 'models': []})
     validators['game-predictions'].validate({**examples['game-predictions'], 'aggregate': examples['aggregated-prediction-outcome']})
+    replay = {'asOfWeek': 4, 'asOf': '2026-09-15T00:00:00Z', 'dataSnapshotId': 'season-2026-week-4'}
+    validators['game-predictions'].validate({**examples['game-predictions'], 'replay': replay})
+    validators['game-predictions'].validate({'state': 'PENDING', 'models': [], 'replay': {'asOfWeek': 4, 'asOf': replay['asOf']}})
+    reject('game-predictions', lambda p: p.update(replay={'asOf': replay['asOf']}))
+    reject('game-predictions', lambda p: p.update(replay={**replay, 'asOfWeek': 0}))
+    reject('game-predictions', lambda p: p.update(replay={**replay, 'extra': True}))
 
     reject('team-response', lambda p: p.pop('conference'))
     reject('team-response', lambda p: p.update(extra=True))
