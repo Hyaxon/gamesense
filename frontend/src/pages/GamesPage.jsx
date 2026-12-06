@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import GameBreakdown from '../components/GameBreakdown'
 import GamesList from '../components/GamesList'
+import { useModelPerformance } from '../hooks/useModelPerformance'
 import { useUpcomingGames } from '../hooks/useUpcomingGames'
+import { getCurrentSeason } from '../utils/currentSeason'
 import './GamesPage.css'
 
 // Coordinates list request states and selection; fetching stays in the query hook.
@@ -13,6 +15,9 @@ export default function GamesPage() {
     isFetching,
     refetch,
   } = useUpcomingGames()
+
+  // Badges are optional: if accuracy cannot be loaded, rows show no badge.
+  const { data: accuracy } = useModelPerformance(getCurrentSeason())
 
   const [selectedGameId, setSelectedGameId] = useState(null)
 
@@ -80,7 +85,7 @@ export default function GamesPage() {
           className="panel game-breakdown-region"
           aria-label="Game breakdown"
         >
-          <GameBreakdown game={selectedGame} />
+          <GameBreakdown game={selectedGame} accuracy={accuracy} />
         </section>
       </div>
     </div>

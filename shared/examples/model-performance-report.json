@@ -1,0 +1,40 @@
+{
+  "season": 2026,
+  "metric": "WINNER_ACCURACY",
+  "periodStart": "2026-08-29T12:00:00Z",
+  "periodEnd": "2026-11-28T12:00:00Z",
+  "thresholds": {
+    "high": 0.65,
+    "medium": 0.58,
+    "minGames": 50
+  },
+  "models": [
+    {
+      "modelId": "elo-v1",
+      "displayName": "Elo",
+      "method": "ELO",
+      "gamesEvaluated": 1395,
+      "correct": 933,
+      "accuracy": 0.6688172043010753,
+      "tier": "HIGH"
+    },
+    {
+      "modelId": "glicko2",
+      "displayName": "Glicko-2",
+      "method": "GLICKO2",
+      "gamesEvaluated": 1395,
+      "correct": 879,
+      "accuracy": 0.6301075268817204,
+      "tier": "MEDIUM"
+    },
+    {
+      "modelId": "coin-flip-v1",
+      "displayName": "Fair coin flip",
+      "method": "RANDOM",
+      "gamesEvaluated": 1395,
+      "correct": 719,
+      "accuracy": 0.5154121863799282,
+      "tier": "LOW"
+    }
+  ]
+}

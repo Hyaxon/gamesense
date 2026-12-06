@@ -53,6 +53,7 @@ All files are under [shared/schemas](../../shared/schemas/). Matching complete J
 | aggregated-prediction-result | Standalone scheduled-game aggregate including gameId. |
 | prediction-response | Matchup, individual predictions, optional simulations, optional aggregate, and optional scheduled game reference. |
 | error | Shared failure response for the backend and prediction service. |
+| model-performance-report | Each model's evaluated winner-pick accuracy for one season, with sample counts, period, thresholds, and accuracy tier. |
 
 ## Core request and response examples
 
@@ -149,7 +150,6 @@ Before merging, review the contracts with the team, confirm season meaning and t
 ## Deferred additions
 
 - LLM prediction summary response: generated explanation, provenance, and failure behavior need a later contract. No summary placeholder appears in core payloads.
-- Model accuracy badges: metric definition, evaluation dataset, period, sample count, and thresholds must precede High/Medium/Low labels.
 - Rich venue information and imagery beyond the existing optional venue value object; no additional feed data is assumed.
 - Database persistence and durable prediction history, if adopted after MVP. Core schemas remain independent of storage.
 - Asynchronous jobs, partial failures, pagination envelopes, historical evaluation cutoffs, custom ratings, tunable algorithm parameters, exposed aggregation weights, and model versions only when their features are agreed.
@@ -397,6 +397,35 @@ for [embedded predictions](../decisions/2026-11-15-embedded-game-predictions.md)
 [consensus weights](../decisions/2026-12-03-mvp-consensus-weights.md),
 [the season replay](../decisions/2026-12-04-season-replay.md), and
 [game-response.json](../../shared/examples/game-response.json).
+
+### ModelPerformanceReport
+
+`GET /api/models/performance?season=2026` returns each model's evaluated winner-pick
+accuracy for one season, for the Game Breakdown's accuracy badges (#121). A missing,
+non-integer, or nonpositive season returns `400`. A season without evaluated games returns
+an empty `models` list.
+
+| Field | Type / structure | Required | Constraints |
+|---|---|---|---|
+| `season` | integer | yes | ≥ 1 |
+| `metric` | `WINNER_ACCURACY` | yes | correct winner picks ÷ games evaluated |
+| `periodStart`, `periodEnd` | UTC date-time | no | first and last evaluated game; both or neither |
+| `thresholds.high`, `thresholds.medium` | number | yes | 0 to 1; HIGH at or above `high`, MEDIUM at or above `medium`, LOW below |
+| `thresholds.minGames` | integer | yes | ≥ 1; fewer games means no tier |
+| `models[].modelId`, `displayName`, `method` | as in model-descriptor | yes | |
+| `models[].gamesEvaluated` | integer | yes | ≥ 1 |
+| `models[].correct` | integer | yes | ≥ 0 |
+| `models[].accuracy` | number | yes | 0 to 1 |
+| `models[].tier` | `HIGH`, `MEDIUM`, or `LOW` | no | omitted below `minGames` |
+
+The evaluation dataset is the season's stored predictions for completed games: a game
+counts for a model when it is `FINAL`, has a winner (ties are left out), and has an
+`AVAILABLE` prediction from that model. Those predictions were made before kickoff or by
+the [season replay](season-replay.md) from earlier weeks' results only. This is the same
+count as Game History's model performance cards. Confidence is not accuracy: the tier does
+not depend on any one prediction. See the
+[decision record](../decisions/2026-12-06-evaluated-model-accuracy.md) and
+[model-performance-report.json](../../shared/examples/model-performance-report.json).
 
 ### TeamResponse
 

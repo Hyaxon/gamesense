@@ -323,6 +323,20 @@ The internal Game model and its schema remain unchanged. Consumers validating HT
 responses must use GameResponse instead of Game. See the
 [example response](../shared/examples/game-response.json).
 
+### `GET /api/models/performance`
+
+Returns `200` with each model's evaluated winner-pick accuracy for the required `season`,
+for the Game Breakdown's accuracy badges. It counts the stored predictions (pregame or
+replayed) for the season's completed, untied games, and labels each model `HIGH`,
+`MEDIUM`, or `LOW` using `prediction.performance.high-threshold` (0.65),
+`medium-threshold` (0.58), and `min-games` (50). A missing or invalid season returns
+`400`. See the [schema](../shared/schemas/model-performance-report.schema.json) and the
+[decision record](../docs/decisions/2026-12-06-evaluated-model-accuracy.md).
+
+```bash
+curl -s 'http://localhost:8080/api/models/performance?season=2026' | python3 -m json.tool
+```
+
 ### Try the games endpoints
 
 Run these in another terminal after starting the backend. Replace `GAME_ID` and `TEAM_ID`
