@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ou.capstone.ingestion.source.SourceFeed;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -16,6 +17,7 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class CurrentSeasonClient {
 
+  private static final String CLASSPATH_PREFIX = "classpath:";
   private static final int BODY_PREVIEW_LENGTH = 200;
 
   private final RestClient restClient;
@@ -37,18 +39,27 @@ public class CurrentSeasonClient {
     return parseFeed(response);
   }
 
-  // Makes the HTTP request and returns the response, which must have a non-empty body.
+  // Makes the HTTP request and returns the response, which must have a non-empty body. A
+  // "classpath:" URL reads a bundled file instead, which is how demo mode avoids the network.
   private ResponseEntity<byte[]> fetchResponse() {
     try {
       ResponseEntity<byte[]> response =
-          restClient.get().uri(properties.url()).retrieve().toEntity(byte[].class);
+          properties.url().startsWith(CLASSPATH_PREFIX)
+              ? readBundledFeed(properties.url().substring(CLASSPATH_PREFIX.length()))
+              : restClient.get().uri(properties.url()).retrieve().toEntity(byte[].class);
       byte[] body = response.getBody();
       if (body == null || body.length == 0) {
         throw new DataSourceException("Data source returned an empty response");
       }
       return response;
-    } catch (RestClientException | IllegalArgumentException e) {
+    } catch (RestClientException | IllegalArgumentException | IOException e) {
       throw new DataSourceException("Could not fetch current-season data: " + e.getMessage(), e);
+    }
+  }
+
+  private ResponseEntity<byte[]> readBundledFeed(String path) throws IOException {
+    try (var input = new ClassPathResource(path).getInputStream()) {
+      return ResponseEntity.ok(input.readAllBytes());
     }
   }
 

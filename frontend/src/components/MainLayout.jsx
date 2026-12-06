@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router'
+import DemoBanner from './DemoBanner.jsx'
 import TopNavigation from './TopNavigation.jsx'
 
 function MainLayout() {
@@ -7,6 +8,7 @@ function MainLayout() {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
+      <DemoBanner />
       <TopNavigation />
       <main
         id="main-content"

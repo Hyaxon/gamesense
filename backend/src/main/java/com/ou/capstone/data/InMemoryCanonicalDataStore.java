@@ -42,14 +42,15 @@ public class InMemoryCanonicalDataStore implements CanonicalDataProvider {
     this(0, "", clock);
   }
 
-  @Autowired
-  public InMemoryCanonicalDataStore(
-      @Value("${prediction.snapshot.fallback-season:0}") int fallbackSeason,
-      @Value("${prediction.snapshot.fallback-id:}") String fallbackId) {
+  public InMemoryCanonicalDataStore(int fallbackSeason, String fallbackId) {
     this(fallbackSeason, fallbackId, Clock.systemUTC());
   }
 
-  public InMemoryCanonicalDataStore(int fallbackSeason, String fallbackId, Clock clock) {
+  @Autowired
+  public InMemoryCanonicalDataStore(
+      @Value("${prediction.snapshot.fallback-season:0}") int fallbackSeason,
+      @Value("${prediction.snapshot.fallback-id:}") String fallbackId,
+      Clock clock) {
     this.clock = clock;
     // Require the pair so a local file ID cannot accidentally be reused for another season.
     if (fallbackSeason == 0 && fallbackId.isBlank()) {

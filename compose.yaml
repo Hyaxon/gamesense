@@ -14,6 +14,8 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       PREDICTION_SERVICE_BASE_URL: ${PREDICTION_SERVICE_BASE_URL:-http://prediction:8000}
+      # Set to demo to run on the fixed demo season instead of the live feed.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
     depends_on:
       prediction:
         condition: service_healthy

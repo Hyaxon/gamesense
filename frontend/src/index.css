@@ -306,3 +306,12 @@ button:focus-visible {
     display: inline;
   }
 }
+
+.demo-banner {
+  padding: 0.5rem 1rem;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+}

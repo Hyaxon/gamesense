@@ -154,9 +154,33 @@ the frontend port is published.
 | `PREDICTION_SERVICE_BASE_URL` | `http://prediction:8000` | Where the backend finds Python |
 | `BACKEND_URL` | `http://backend:8080` | Where the frontend proxies `/api` |
 | `PREDICTION_SNAPSHOT_PATH` | empty | Optional snapshot file inside the Python image |
+| `SPRING_PROFILES_ACTIVE` | empty | Set to `demo` for [demo mode](#demo-mode) |
 
 Set variables in your shell or a `.env` file next to `compose.yaml`. Other backend
 settings (see the backend README) can be added under `backend.environment`.
+
+## Demo mode
+
+Demo mode runs the whole app on a bundled fake 2026 season instead of the live
+feed, so it works offline and looks the same every time. The fixture is in
+`backend/src/main/resources/demo/Schedule-demo.json`, and the clock is fixed at
+Oct 17, 2026, so there are final games, in-progress games, and upcoming games with
+predictions. Simulation models use fixed seeds, so predictions repeat on every
+start. A banner at the top of the app shows it is running on demo data.
+
+With Docker:
+
+```bash
+SPRING_PROFILES_ACTIVE=demo docker compose up --build
+```
+
+On PowerShell, set the variable first with `$env:SPRING_PROFILES_ACTIVE = "demo"`.
+Without Docker, start Python as usual, then start the backend with
+`SPRING_PROFILES_ACTIVE=demo`. The reference time and fixture path live in
+`backend/src/main/resources/application-demo.properties`.
+
+Completed demo games have no pregame predictions yet, since startup predictions
+only cover scheduled games. Python must be running for upcoming-game predictions.
 
 ## Testing and code quality
 

@@ -1,0 +1,90 @@
+{"teams":[
+ {"name":"Georgia Bulldogs","league":"Southeastern Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Notre Dame Fighting Irish","outcome":"W","pointsScored":"40","pointsAllowed":"23"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oklahoma Sooners","outcome":"L","pointsScored":"25","pointsAllowed":"39"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Texas Longhorns","outcome":"L","pointsScored":"19","pointsAllowed":"30"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Michigan Wolverines","outcome":"W","pointsScored":"33","pointsAllowed":"16"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oregon Ducks","outcome":"L","pointsScored":"22","pointsAllowed":"41"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Alabama Crimson Tide","outcome":"L","pointsScored":"22","pointsAllowed":"42"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Ohio State Buckeyes","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"@","opponent":"Notre Dame Fighting Irish","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"@","opponent":"Oklahoma Sooners","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Ohio State Buckeyes","league":"Big Ten Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oklahoma Sooners","outcome":"W","pointsScored":"27","pointsAllowed":"14"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Michigan Wolverines","outcome":"W","pointsScored":"33","pointsAllowed":"10"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Alabama Crimson Tide","outcome":"W","pointsScored":"34","pointsAllowed":"9"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"@","opponent":"Notre Dame Fighting Irish","outcome":"W","pointsScored":"26","pointsAllowed":"19"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"@","opponent":"Texas Longhorns","outcome":"W","pointsScored":"43","pointsAllowed":"22"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"@","opponent":"Oregon Ducks","outcome":"W","pointsScored":"24","pointsAllowed":"16"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"@","opponent":"Oklahoma Sooners","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"@","opponent":"Michigan Wolverines","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Alabama Crimson Tide","league":"Southeastern Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Texas Longhorns","outcome":"L","pointsScored":"24","pointsAllowed":"43"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oregon Ducks","outcome":"W","pointsScored":"45","pointsAllowed":"22"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"@","opponent":"Ohio State Buckeyes","outcome":"L","pointsScored":"9","pointsAllowed":"34"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"@","opponent":"Oklahoma Sooners","outcome":"L","pointsScored":"18","pointsAllowed":"35"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"@","opponent":"Michigan Wolverines","outcome":"W","pointsScored":"37","pointsAllowed":"23"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"W","pointsScored":"42","pointsAllowed":"22"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Notre Dame Fighting Irish","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"@","opponent":"Texas Longhorns","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"@","opponent":"Oregon Ducks","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Oregon Ducks","league":"Big Ten Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Michigan Wolverines","outcome":"W","pointsScored":"42","pointsAllowed":"24"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"@","opponent":"Alabama Crimson Tide","outcome":"L","pointsScored":"22","pointsAllowed":"45"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"@","opponent":"Notre Dame Fighting Irish","outcome":"W","pointsScored":"40","pointsAllowed":"27"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"@","opponent":"Texas Longhorns","outcome":"L","pointsScored":"25","pointsAllowed":"44"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"W","pointsScored":"41","pointsAllowed":"22"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Ohio State Buckeyes","outcome":"L","pointsScored":"16","pointsAllowed":"24"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oklahoma Sooners","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"@","opponent":"Michigan Wolverines","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Alabama Crimson Tide","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Michigan Wolverines","league":"Big Ten Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"@","opponent":"Oregon Ducks","outcome":"L","pointsScored":"24","pointsAllowed":"42"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"@","opponent":"Ohio State Buckeyes","outcome":"L","pointsScored":"10","pointsAllowed":"33"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"@","opponent":"Oklahoma Sooners","outcome":"L","pointsScored":"19","pointsAllowed":"35"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"L","pointsScored":"16","pointsAllowed":"33"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Alabama Crimson Tide","outcome":"L","pointsScored":"23","pointsAllowed":"37"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Notre Dame Fighting Irish","outcome":"W","pointsScored":"28","pointsAllowed":"8"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Texas Longhorns","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oregon Ducks","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Ohio State Buckeyes","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Texas Longhorns","league":"Southeastern Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"@","opponent":"Alabama Crimson Tide","outcome":"W","pointsScored":"43","pointsAllowed":"24"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"@","opponent":"Notre Dame Fighting Irish","outcome":"L","pointsScored":"16","pointsAllowed":"24"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"W","pointsScored":"30","pointsAllowed":"19"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oregon Ducks","outcome":"W","pointsScored":"44","pointsAllowed":"25"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Ohio State Buckeyes","outcome":"L","pointsScored":"22","pointsAllowed":"43"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oklahoma Sooners","outcome":"L","pointsScored":"28","pointsAllowed":"40"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"@","opponent":"Michigan Wolverines","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Alabama Crimson Tide","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Notre Dame Fighting Irish","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Oklahoma Sooners","league":"Southeastern Conference","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"@","opponent":"Ohio State Buckeyes","outcome":"L","pointsScored":"14","pointsAllowed":"27"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"W","pointsScored":"39","pointsAllowed":"25"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Michigan Wolverines","outcome":"W","pointsScored":"35","pointsAllowed":"19"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Alabama Crimson Tide","outcome":"W","pointsScored":"35","pointsAllowed":"18"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Notre Dame Fighting Irish","outcome":"W","pointsScored":"40","pointsAllowed":"15"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"@","opponent":"Texas Longhorns","outcome":"W","pointsScored":"40","pointsAllowed":"28"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"@","opponent":"Oregon Ducks","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Ohio State Buckeyes","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Georgia Bulldogs","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]},
+ {"name":"Notre Dame Fighting Irish","league":"Independent","schedule":[
+  {"index":"0","timestamp":"09/05/2026","dayOfWeek":"Sat","location":"@","opponent":"Georgia Bulldogs","outcome":"L","pointsScored":"23","pointsAllowed":"40"},
+  {"index":"0","timestamp":"09/12/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Texas Longhorns","outcome":"W","pointsScored":"24","pointsAllowed":"16"},
+  {"index":"0","timestamp":"09/19/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Oregon Ducks","outcome":"L","pointsScored":"27","pointsAllowed":"40"},
+  {"index":"0","timestamp":"09/26/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Ohio State Buckeyes","outcome":"L","pointsScored":"19","pointsAllowed":"26"},
+  {"index":"0","timestamp":"10/03/2026","dayOfWeek":"Sat","location":"@","opponent":"Oklahoma Sooners","outcome":"L","pointsScored":"15","pointsAllowed":"40"},
+  {"index":"0","timestamp":"10/10/2026","dayOfWeek":"Sat","location":"@","opponent":"Michigan Wolverines","outcome":"L","pointsScored":"8","pointsAllowed":"28"},
+  {"index":"0","timestamp":"10/17/2026","dayOfWeek":"Sat","location":"@","opponent":"Alabama Crimson Tide","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/24/2026","dayOfWeek":"Sat","location":"vs.","opponent":"Georgia Bulldogs","outcome":"-","pointsScored":"0","pointsAllowed":"0"},
+  {"index":"0","timestamp":"10/31/2026","dayOfWeek":"Sat","location":"@","opponent":"Texas Longhorns","outcome":"-","pointsScored":"0","pointsAllowed":"0"}
+ ]}
+]}
