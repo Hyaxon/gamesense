@@ -1,6 +1,8 @@
 package com.ou.capstone.prediction.service;
 
 import com.ou.capstone.prediction.client.PredictionTransportException;
+import com.ou.capstone.prediction.contract.AggregatedPredictionOutcome;
+import com.ou.capstone.prediction.contract.AggregationStrategy;
 import com.ou.capstone.prediction.contract.ErrorCode;
 import com.ou.capstone.prediction.contract.ErrorDetail;
 import com.ou.capstone.prediction.contract.ErrorResponse;
@@ -12,6 +14,7 @@ import com.ou.capstone.prediction.contract.SimulationOutcome;
 import com.ou.capstone.prediction.contract.SinglePredictionResult;
 import com.ou.capstone.prediction.orchestration.ModelExecutionOutcome;
 import com.ou.capstone.prediction.orchestration.ModelSelection;
+import com.ou.capstone.prediction.orchestration.PredictionAggregator;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrationResult;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrator;
 import java.util.ArrayList;
@@ -28,17 +31,23 @@ import org.springframework.stereotype.Service;
  * <p>Prediction executions use configured non-simulation selections that declare a method. When
  * methods is omitted every such selection runs; unimplemented enum methods are simply absent.
  * Requested simulations reuse the configured model for their method with the requested trials and
- * seed. The API returns complete success or a single error.
+ * seed. The response lists failed executions beside the successful results. The request errors only
+ * when every execution fails.
  */
 @Service
 @ConditionalOnProperty(prefix = "prediction.orchestration", name = "enabled", havingValue = "true")
 public class CustomPredictionService {
   private static final int MAX_TRIALS = 100000;
+  // Java has no backtest accuracy yet, so every successful model counts equally.
+  private static final AggregationStrategy AGGREGATION_STRATEGY = AggregationStrategy.AVERAGE;
 
   private final PredictionOrchestrator orchestrator;
+  private final PredictionAggregator aggregator;
 
-  public CustomPredictionService(PredictionOrchestrator orchestrator) {
+  public CustomPredictionService(
+      PredictionOrchestrator orchestrator, PredictionAggregator aggregator) {
     this.orchestrator = orchestrator;
+    this.aggregator = aggregator;
   }
 
   /** Runs the request; throws PredictionApiException or PredictionInputException on failure. */
@@ -58,7 +67,7 @@ public class CustomPredictionService {
       throw new PredictionApiException(
           503, ErrorCode.INTERNAL_ERROR, "Prediction request was interrupted.", null);
     }
-    return toResponse(matchup, result, predictionSelections.size());
+    return toResponse(matchup, result, all, predictionSelections.size());
   }
 
   private static Matchup toMatchup(CustomPredictionRequest request) {
@@ -170,24 +179,50 @@ public class CustomPredictionService {
     return resolved;
   }
 
-  private static PredictionResponse toResponse(
-      Matchup matchup, PredictionOrchestrationResult result, int predictionCount) {
+  private PredictionResponse toResponse(
+      Matchup matchup,
+      PredictionOrchestrationResult result,
+      List<ModelSelection> selections,
+      int predictionCount) {
     List<SinglePredictionResult> predictions = new ArrayList<>();
+    List<ModelExecutionOutcome> predictionSuccesses = new ArrayList<>();
     List<SimulationOutcome> simulations = new ArrayList<>();
+    List<PredictionResponse.FailedExecution> failures = new ArrayList<>();
+    ModelExecutionOutcome.Failure firstFailure = null;
     List<ModelExecutionOutcome> outcomes = result.outcomes();
     for (int i = 0; i < outcomes.size(); i++) {
       if (outcomes.get(i) instanceof ModelExecutionOutcome.Failure failure) {
-        throw toApiException(failure);
+        firstFailure = firstFailure == null ? failure : firstFailure;
+        PredictionApiException error = toApiException(failure);
+        failures.add(
+            new PredictionResponse.FailedExecution(
+                selections.get(i).method(), error.code(), error.getMessage()));
+        continue;
       }
       ModelExecutionResult success = ((ModelExecutionOutcome.Success) outcomes.get(i)).result();
       if (i < predictionCount) {
         predictions.add(requireNonNull(success.prediction()));
+        predictionSuccesses.add(outcomes.get(i));
       } else {
         simulations.add(requireNonNull(success.simulation()));
       }
     }
+    if (predictions.isEmpty() && simulations.isEmpty()) {
+      throw toApiException(firstFailure);
+    }
+    AggregatedPredictionOutcome aggregate =
+        aggregator
+            .aggregate(
+                new PredictionOrchestrationResult(
+                    null, matchup, result.snapshot(), predictionSuccesses),
+                AGGREGATION_STRATEGY)
+            .orElse(null);
     return new PredictionResponse(
-        matchup, predictions, simulations.isEmpty() ? null : List.copyOf(simulations));
+        matchup,
+        predictions,
+        simulations.isEmpty() ? null : List.copyOf(simulations),
+        aggregate,
+        failures.isEmpty() ? null : List.copyOf(failures));
   }
 
   private static <T> T requireNonNull(T value) {
