@@ -33,5 +33,12 @@
     "predictedWinnerTeamId": "b3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a",
     "confidence": 0.72,
     "generatedAt": "2025-08-29T12:00:00Z"
-  }
+  },
+  "failures": [
+    {
+      "method": "GLICKO2",
+      "code": "PREDICTION_FAILED",
+      "message": "Prediction service request timed out."
+    }
+  ]
 }

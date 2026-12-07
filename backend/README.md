@@ -562,7 +562,19 @@ returned). Request and response follow `custom-prediction-request.schema.json` a
 - **`simulations`:** runs that method's configured model as a `SIMULATION` with the
   requested `trials` (1-100000) and optional `seed`.
 
-The API returns complete success or a single error.
+**Partial results.** When some executions fail, the response is still `200`. It holds
+the successful `predictions` and `simulations`, plus a `failures` list. Each entry names
+the `method`, and the `code` and `message` that execution would have returned as an
+error. `failures` is omitted when everything succeeded. `predictions` is empty only
+when every prediction failed but a simulation succeeded.
+
+**Aggregate.** `aggregate` combines the successful predictions with the `AVERAGE`
+strategy of `PredictionAggregator`. Failed models and simulations never contribute.
+It is omitted when no prediction succeeded. See
+`docs/decisions/2026-11-30-partial-prediction-results.md`.
+
+The request errors only when every execution fails, using the table below for the
+first failure.
 
 Each model must be registered in Python and declare its `method`. For example,
 the existing coin-flip entry in the shared list is:
@@ -574,7 +586,8 @@ prediction.orchestration.models[4].trials=1000
 prediction.orchestration.models[4].method=RANDOM
 ```
 
-Errors use the shared `ErrorResponse` body:
+Errors use the shared `ErrorResponse` body. Execution rows apply only when every
+execution failed:
 
 | Condition | Status | Code |
 | --- | --- | --- |
