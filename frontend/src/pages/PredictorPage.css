@@ -104,23 +104,6 @@
   font: inherit;
 }
 
-.generate-button {
-  min-height: 3rem;
-  padding: 0.5rem 1.5rem;
-  border: 0;
-  border-radius: 0.75rem;
-  color: #fff;
-  background: var(--color-accent);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.generate-button:disabled {
-  color: #8a96a5;
-  background: var(--color-border);
-  cursor: not-allowed;
-}
-
 .matchup-divider {
   padding-bottom: 1.1rem;
   color: #8a96a5;
