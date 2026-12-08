@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import ConsensusPrediction from '../components/ConsensusPrediction'
 import PredictionMethods from '../components/PredictionMethods'
+import TeamSelect from '../components/TeamSelect'
+import VenueToggle from '../components/VenueToggle'
 import {
   MOCK_AGGREGATE,
   MOCK_AGGREGATE_B_FAVORED,
@@ -10,12 +13,49 @@ import {
   MOCK_TEAM_B,
   MOCK_TIERS,
 } from '../mock/predictionMethodsMock'
+import { MOCK_TEAMS } from '../mock/teamsMock'
+import { getCurrentSeason } from '../utils/currentSeason'
+import {
+  VENUE_HOME,
+  buildMatchupRequest,
+  getSeasonOptions,
+  getVenueOptions,
+} from '../utils/matchupRequest'
+import { findTeamById, isSameTeam } from '../utils/teamSelection'
 import './PredictorPage.css'
 
 const STATES = ['ready', 'loading', 'error', 'empty']
 
 export default function PredictorPage() {
-  // Until team selection (#29), Generate (#30) and the API (#69) are connected, the results
+  const [awayTeamId, setAwayTeamId] = useState('')
+  const [homeTeamId, setHomeTeamId] = useState('')
+  const [season, setSeason] = useState(getCurrentSeason)
+  const [venue, setVenue] = useState(VENUE_HOME)
+
+  const homeTeam = findTeamById(MOCK_TEAMS, homeTeamId)
+
+  // The dropdowns already disable the other side's team; these guards keep state valid regardless.
+  const selectAway = (id) => {
+    if (!isSameTeam(id, homeTeamId)) setAwayTeamId(id)
+  }
+  const selectHome = (id) => {
+    if (!isSameTeam(id, awayTeamId)) setHomeTeamId(id)
+  }
+
+  // Matches the `matchup` part of the shared CustomPredictionRequest. Null until the form is valid.
+  const matchupRequest = buildMatchupRequest({
+    awayTeamId,
+    homeTeamId,
+    season,
+    venue,
+  })
+
+  const handleGenerate = () => {
+    if (!matchupRequest) return
+    // TODO(#69): send matchupRequest to the Custom Predictions API and show the results.
+  }
+
+  // Until Generate (#30) and the API (#69) are connected, the results
   // show an empty state. Add ?mock to see mock data, &state=loading|error|empty to see the
   // other states, and &favored=b to make Team B the favorite.
   const [params] = useSearchParams()
@@ -56,29 +96,59 @@ export default function PredictorPage() {
           </div>
 
           <div className="matchup-selectors">
-            <label className="team-selector">
-              <span className="field-label">Away team</span>
-              <select defaultValue="">
-                <option value="" disabled>
-                  Select a team
-                </option>
-                {/* INSERT CODE HERE LATER */}
-              </select>
-            </label>
+            <TeamSelect
+              label="Away team"
+              side="away"
+              teams={MOCK_TEAMS}
+              value={awayTeamId}
+              onChange={selectAway}
+              disabledTeamId={homeTeamId}
+            />
 
             <span className="matchup-divider" aria-hidden="true">
               VS
             </span>
 
-            <label className="team-selector">
-              <span className="field-label">Home team</span>
-              <select defaultValue="">
-                <option value="" disabled>
-                  Select a team
-                </option>
-                {/* INSERT CODE HERE LATER */}
+            <TeamSelect
+              label="Home team"
+              side="home"
+              teams={MOCK_TEAMS}
+              value={homeTeamId}
+              onChange={selectHome}
+              disabledTeamId={awayTeamId}
+            />
+          </div>
+
+          <div className="matchup-conditions">
+            <label className="season-select">
+              <span className="field-label">Season year</span>
+              <select
+                value={season}
+                onChange={(event) => setSeason(Number(event.target.value))}
+              >
+                {getSeasonOptions(getCurrentSeason()).map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
               </select>
             </label>
+
+            <VenueToggle
+              label="Venue / home field"
+              options={getVenueOptions(homeTeam)}
+              value={venue}
+              onChange={setVenue}
+            />
+
+            <button
+              type="button"
+              className="generate-button"
+              disabled={!matchupRequest}
+              onClick={handleGenerate}
+            >
+              Generate predictions <span aria-hidden="true">→</span>
+            </button>
           </div>
         </section>
 

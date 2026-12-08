@@ -1,0 +1,170 @@
+.team-select {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.team-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* Home and away are told apart by the same side colors the predictions use. */
+.team-select-label::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--team-side-color);
+}
+
+.team-select-home {
+  --team-side-color: var(--color-home);
+}
+
+.team-select-away {
+  --team-side-color: var(--color-away);
+}
+
+.team-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--team-side-color);
+  border-radius: 0.75rem;
+  color: inherit;
+  background: #fbfcfd;
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-select-trigger[aria-expanded='true'] {
+  border-color: var(--team-side-color);
+}
+
+.team-select-placeholder {
+  color: #68798d;
+}
+
+.team-select-chevron {
+  flex: none;
+  color: var(--color-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.team-select-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 10;
+  max-height: 18rem;
+  margin: 0.35rem 0 0;
+  padding: 0.35rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(8 9 31 / 12%);
+  list-style: none;
+}
+
+.team-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.team-select-option.is-active {
+  background: var(--color-accent-soft);
+}
+
+.team-select-option[aria-selected='true'] {
+  font-weight: 700;
+}
+
+.team-select-option.is-disabled {
+  color: #9aa6b4;
+  cursor: not-allowed;
+}
+
+.team-select-taken {
+  flex: none;
+  font-size: 0.75rem;
+}
+
+.team-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.team-info-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.team-info-name {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-info-meta {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-info-rank {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.team-logo {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.team-logo-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--color-muted);
+  background: var(--color-border);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.team-select-option.is-disabled .team-info-meta {
+  color: inherit;
+}
