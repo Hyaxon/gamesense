@@ -98,6 +98,35 @@ class PredictionOrchestratorTest {
   }
 
   @Test
+  void requestedSnapshotAndSelectionsReplaceTheConfiguredOnes() {
+    PredictionSnapshot asOf = new PredictionSnapshot("as-of-week-3", 2025);
+    // Team lookups must use the requested snapshot; the season's selected one is never read.
+    provider.snapshot = asOf;
+
+    var result =
+        orchestrator(DETERMINISTIC, SIMULATION).predictGame(GAME_ID, asOf, List.of(SIMULATION));
+
+    assertThat(provider.lookups).containsExactly("game:" + GAME_ID, "team:" + HOME, "team:" + AWAY);
+    assertThat(result.snapshot()).isEqualTo(asOf);
+    assertThat(client.requests)
+        .extracting(ModelExecutionRequest::modelId)
+        .containsExactly("coin-flip-v1");
+    assertThat(client.requests.get(0).dataSnapshotId()).isEqualTo("as-of-week-3");
+  }
+
+  @Test
+  void requestedSnapshotMustMatchTheGameSeason() {
+    var orchestrator = orchestrator(DETERMINISTIC);
+    PredictionSnapshot otherSeason = new PredictionSnapshot("as-of-2024", 2024);
+
+    assertThatThrownBy(() -> orchestrator.predictGame(GAME_ID, otherSeason, List.of(DETERMINISTIC)))
+        .isInstanceOf(PredictionInputException.class);
+    assertThatThrownBy(() -> orchestrator.predictGame(GAME_ID, null, List.of(DETERMINISTIC)))
+        .isInstanceOf(PredictionInputException.class);
+    assertThat(client.requests).isEmpty();
+  }
+
+  @Test
   void customMatchupSkipsGameLookupAndRetainsRepeatedModels() {
     ModelSelection anotherRun =
         new ModelSelection("coin-flip-v1", ExecutionKind.SIMULATION, null, 7, 20);

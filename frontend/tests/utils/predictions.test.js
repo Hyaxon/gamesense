@@ -19,7 +19,24 @@ describe('mapPredictions', () => {
       state: 'NONE',
       models: [],
       consensus: null,
+      replay: null,
     })
+  })
+
+  it('marks replayed predictions with their week', () => {
+    const replayed = mapGameToCard(
+      gameResponse({
+        predictions: {
+          ...AVAILABLE,
+          replay: { asOfWeek: 4, asOf: '2026-09-15T00:00:00Z' },
+        },
+      }),
+    ).predictions
+    expect(replayed.replay).toEqual({ week: 4 })
+    expect(
+      mapGameToCard(gameResponse({ predictions: AVAILABLE })).predictions
+        .replay,
+    ).toBeNull()
   })
 
   it('maps every returned model in API order with its picked team', () => {

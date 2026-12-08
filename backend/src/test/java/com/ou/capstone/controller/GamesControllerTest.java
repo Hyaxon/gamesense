@@ -19,6 +19,7 @@ import com.ou.capstone.prediction.results.GamePredictions;
 import com.ou.capstone.prediction.results.InMemoryPredictionResultStore;
 import com.ou.capstone.prediction.results.PredictionResultFixtures;
 import com.ou.capstone.prediction.results.PredictionState;
+import com.ou.capstone.prediction.results.ReplayProvenance;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -209,7 +210,9 @@ class GamesControllerTest {
         .andExpect(jsonPath("$.predictions.models[0].simulation").doesNotExist())
         .andExpect(jsonPath("$.predictions.models[1].modelId").value("monte-carlo-v1"))
         .andExpect(jsonPath("$.predictions.models[1].simulation.trials").value(1000))
-        .andExpect(jsonPath("$.predictions.aggregate").doesNotExist());
+        .andExpect(jsonPath("$.predictions.aggregate").doesNotExist())
+        // Predictions made before kickoff carry no replay marker.
+        .andExpect(jsonPath("$.predictions.replay").doesNotExist());
     mvc.perform(get("/api/games"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].predictions.state").value("AVAILABLE"));
@@ -256,6 +259,45 @@ class GamesControllerTest {
     mvc.perform(get("/api/games"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].predictions.aggregate.predictedWinnerTeamId").value("away"));
+  }
+
+  @Test
+  void replayedPredictionsCarryTheirWeekAndSnapshot() throws Exception {
+    Matchup matchup = PredictionResultFixtures.matchup("home", "away");
+    predictions.save(
+        "game-1",
+        GamePredictions.from(
+                PredictionResultFixtures.result(
+                    "game-1",
+                    matchup,
+                    PredictionResultFixtures.deterministic(
+                        matchup, "elo-v1", "Elo", PredictionMethod.ELO)))
+            .replayed(
+                new ReplayProvenance(
+                    4, Instant.parse("2026-09-15T00:00:00Z"), "season-2026-week-4")));
+    provider.result = Optional.of(game);
+
+    mvc.perform(get("/api/games/game-1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.predictions.state").value("AVAILABLE"))
+        .andExpect(jsonPath("$.predictions.replay.asOfWeek").value(4))
+        .andExpect(jsonPath("$.predictions.replay.asOf").value("2026-09-15T00:00:00Z"))
+        .andExpect(jsonPath("$.predictions.replay.dataSnapshotId").value("season-2026-week-4"));
+  }
+
+  @Test
+  void pendingReplayOmitsTheSnapshot() throws Exception {
+    predictions.save(
+        "game-1",
+        GamePredictions.pending()
+            .replayed(new ReplayProvenance(4, Instant.parse("2026-09-15T00:00:00Z"), null)));
+    provider.result = Optional.of(game);
+
+    mvc.perform(get("/api/games/game-1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.predictions.state").value("PENDING"))
+        .andExpect(jsonPath("$.predictions.replay.asOfWeek").value(4))
+        .andExpect(jsonPath("$.predictions.replay.dataSnapshotId").doesNotExist());
   }
 
   @ParameterizedTest

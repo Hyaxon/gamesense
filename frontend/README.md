@@ -82,11 +82,12 @@ Each GameCard row shows a logo placeholder, the matchup, each team's conference 
 
 The Game Breakdown renders the selected game from the list response, without another request: matchup, date, both teams, the consensus box, and one row per model the API returned with its win chance. Model rows come from the API, so models that are not implemented or did not succeed do not appear.
 
+Each model row also shows a High, Medium, or Low accuracy badge from `GET /api/models/performance?season=<current season>` (`useModelPerformance`). The badge is the model's winner-pick accuracy over the season's completed games, not the confidence of this prediction, so it is the same for every game. The row's ⓘ tooltip and the badge's tooltip explain the figure and the thresholds. A model missing from the report, or evaluated on fewer games than the minimum, shows no badge, and so does every row if the report cannot be loaded.
+
 Placeholders follow the design's dependencies on other tickets:
 
 | Element                           | Shown now                                                        | Owned by           |
 | --------------------------------- | ---------------------------------------------------------------- | ------------------ |
-| Model accuracy badges             | Empty column                                                     | #121               |
 | Rankings and records              | Omitted                                                          | #117               |
 | Filters, search, sort, pagination | Omitted                                                          | #23, #24, #25, #26 |
 | Team logos and stadium banner     | Text badges and a generic banner                                 | Image sources      |

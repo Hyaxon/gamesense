@@ -22,9 +22,9 @@ function TeamColumn({ team }) {
   )
 }
 
-/** Detailed view of the selected game, built from its Games API response
- * without another request. */
-export default function GameBreakdown({ game }) {
+/** Detailed view of the selected game, built from its Games API response.
+ * `accuracy` maps model IDs to evaluated accuracy details for the badges. */
+export default function GameBreakdown({ game, accuracy = {} }) {
   if (!game) {
     return (
       <p className="breakdown-empty">
@@ -76,7 +76,11 @@ export default function GameBreakdown({ game }) {
       {models.length > 0 ? (
         <ul className="prediction-rows">
           {models.map((model) => (
-            <GamePredictionRow key={model.modelId} model={model} />
+            <GamePredictionRow
+              key={model.modelId}
+              model={model}
+              accuracy={accuracy[model.modelId]}
+            />
           ))}
         </ul>
       ) : (

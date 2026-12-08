@@ -160,4 +160,38 @@ class GamePredictionsTest {
     assertThatThrownBy(() -> new GamePredictions(PredictionState.PENDING, List.of(elo)))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void replayedPredictionsKeepTheirResultsAndRecordTheirProvenance() {
+    GamePredictions pregame =
+        GamePredictions.from(
+            result("game", matchup, deterministic(matchup, "elo-v1", "Elo", PredictionMethod.ELO)),
+            new PredictionAggregator(Map.of("elo-v1", 1.0)));
+    ReplayProvenance provenance =
+        new ReplayProvenance(3, Instant.parse("2026-09-01T00:00:00Z"), "as-of-week-3");
+
+    GamePredictions replayed = pregame.replayed(provenance);
+
+    assertThat(pregame.fromReplay()).isFalse();
+    assertThat(pregame.replay()).isNull();
+    assertThat(replayed.fromReplay()).isTrue();
+    assertThat(replayed.replay()).isEqualTo(provenance);
+    assertThat(replayed.state()).isEqualTo(pregame.state());
+    assertThat(replayed.models()).isEqualTo(pregame.models());
+    assertThat(replayed.aggregate()).isEqualTo(pregame.aggregate());
+    assertThat(GamePredictions.pending().replayed(provenance).state())
+        .isEqualTo(PredictionState.PENDING);
+  }
+
+  @Test
+  void replayProvenanceRequiresAWeekAndItsStart() {
+    Instant asOf = Instant.parse("2026-09-01T00:00:00Z");
+    assertThatThrownBy(() -> new ReplayProvenance(0, asOf, null))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new ReplayProvenance(1, null, null))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> new ReplayProvenance(1, asOf, " "))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new ReplayProvenance(1, asOf, null).dataSnapshotId()).isNull();
+  }
 }

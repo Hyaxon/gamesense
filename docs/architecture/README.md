@@ -22,6 +22,7 @@ GameSense/
 - [Ingestion Notes](ingestion-notes.md): how Adam's data feed maps to the domain model, for whoever builds ingestion.
 - [Data Ingestion and Retrieval](data-ingestion.md): how historical and current-season data are mapped, merged into one store, and retrieved.
 - [Historical Backtesting](backtesting.md): how completed games are replayed through the models using only pre-game data, and how results are scored.
+- [Season Replay](season-replay.md): how the backend gives completed games the prediction they would have had before kickoff, week by week, for Game History.
 - [Core API JSON Schemas](api-schemas.md): proposed payload contracts, examples, validation rules, and deferred additions.
 - [Prediction Model Interface](prediction-model-interface.md): common model invocation, capabilities, configuration, results, and errors.
 - [Prediction Model Development](prediction-model-development.md): implemented Python framework, model package structure, data access, registration, and testing.
