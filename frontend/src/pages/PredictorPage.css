@@ -70,26 +70,36 @@
   margin: 1.75rem auto 0;
 }
 
-.team-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  min-width: 0;
-}
-
 .field-label {
   color: var(--color-muted);
   font-size: 0.875rem;
   font-weight: 700;
 }
 
-.team-selector select {
-  width: 100%;
-  min-height: 3.5rem;
-  padding: 0.75rem 1rem;
+.matchup-conditions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  max-width: 58rem;
+  margin: 1.5rem auto 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.season-select {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.season-select select {
+  min-width: 8rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  color: #68798d;
+  color: inherit;
   background: #fbfcfd;
   font: inherit;
 }
@@ -161,4 +171,34 @@
     padding: 0;
     text-align: center;
   }
+
+  .matchup-conditions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .season-select select {
+    width: 100%;
+  }
+}
+
+.matchup-message {
+  max-width: 58rem;
+  margin: 1rem auto 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.matchup-error {
+  color: var(--color-negative);
+}
+
+.matchup-retry {
+  padding: 0;
+  border: 0;
+  color: var(--color-accent);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }

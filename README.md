@@ -79,7 +79,10 @@ Models share the same execution contract but have different history, training,
 and execution-mode requirements. Availability over HTTP depends on startup
 registration: the standard Python entry point currently registers coin flip;
 local examples demonstrate the other models, including an all-model service.
-XGBoost remains a proof of concept. Implemented models and passing execution
+XGBoost runs by default from an artifact trained on the 2025 season and counts
+for half a share of the Games consensus; see the
+[consensus weights ADR](docs/decisions/2026-12-03-mvp-consensus-weights.md).
+Implemented models and passing execution
 tests do not establish predictive accuracy; chronological evaluation and
 probability calibration remain further work.
 

@@ -1,7 +1,7 @@
 """HTTP entry point for the GameSense prediction service.
 
-Registers every ready prediction model (XGBoost only when its trained artifact is
-configured) and optionally loads a configured snapshot at initialization. Exposes health, snapshot publication, and execution endpoints, delegates
+Registers every ready prediction model (XGBoost only when its trained artifact
+loads) and optionally loads a configured snapshot at initialization. Exposes health, snapshot publication, and execution endpoints, delegates
 predictions to the shared runner, and maps errors to shared JSON and HTTP statuses.
 """
 
@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from .contracts import ErrorCode, ErrorResponse, ModelExecutionError
 from .execution_validation import require
 from .runner import PredictionRunner
-from .service_registry import XGBOOST_MODEL_PATH_ENV, build_registry
+from .service_registry import build_registry, xgboost_model_path
 from .snapshots import FileSnapshotProvider, InMemorySnapshotProvider
 
 ERROR_HTTP_STATUS = {
@@ -46,7 +46,7 @@ async def handle_request_validation(
 
 
 # Register every ready model at startup; XGBoost joins only if its artifact loads.
-registry = build_registry(os.environ.get(XGBOOST_MODEL_PATH_ENV))
+registry = build_registry(xgboost_model_path(os.environ))
 
 # A local file is optional because Java can publish after Python starts.
 # An explicitly configured invalid file still fails startup rather than being ignored.

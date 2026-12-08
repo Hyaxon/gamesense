@@ -265,6 +265,33 @@
   white-space: nowrap;
 }
 
+.game-breakdown .accuracy-tier {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.game-breakdown .tier-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.game-breakdown .tier-high {
+  background-color: #e6fffa;
+  color: #234e52;
+}
+
+.game-breakdown .tier-medium {
+  background-color: #fffaf0;
+  color: #744210;
+}
+
+.game-breakdown .tier-low {
+  background-color: #fff5f5;
+  color: #9b2c2c;
+}
+
 .game-breakdown .prediction-value {
   color: var(--team-color);
   font-size: 1.1rem;

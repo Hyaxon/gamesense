@@ -19,11 +19,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Exposes custom matchup predictions through /predictions. Registered only when prediction
+ * Exposes custom matchup predictions through /api/predictions. Registered only when prediction
  * orchestration is enabled. Failures use the shared ErrorResponse contract.
  */
 @RestController
-@RequestMapping("/predictions")
+@RequestMapping("/api/predictions")
 @ConditionalOnProperty(prefix = "prediction.orchestration", name = "enabled", havingValue = "true")
 public class PredictionController {
 
@@ -33,7 +33,7 @@ public class PredictionController {
     this.service = service;
   }
 
-  // example usage: POST /predictions/custom with a CustomPredictionRequest body.
+  // example usage: POST /api/predictions/custom with a CustomPredictionRequest body.
   // Omit "methods" to run every available model.
   @PostMapping("/custom")
   public PredictionResponse predictCustom(@RequestBody CustomPredictionRequest request) {

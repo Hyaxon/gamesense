@@ -51,8 +51,9 @@ All files are under [shared/schemas](../../shared/schemas/). Matching complete J
 | simulation-result | Standalone scheduled-game SimulationResult including gameId. |
 | aggregated-prediction-outcome | AggregatedPredictionResult fields without gameId for a containing response. |
 | aggregated-prediction-result | Standalone scheduled-game aggregate including gameId. |
-| prediction-response | Matchup, individual predictions, optional simulations, optional aggregate, and optional scheduled game reference. |
+| prediction-response | Matchup, individual predictions, optional simulations, optional aggregate, optional failed executions, and optional scheduled game reference. |
 | error | Shared failure response for the backend and prediction service. |
+| model-performance-report | Each model's evaluated winner-pick accuracy for one season, with sample counts, period, thresholds, and accuracy tier. |
 
 ## Core request and response examples
 
@@ -73,7 +74,7 @@ A custom prediction does not require a game ID, date, venue, custom rating, or a
 
 `season` provisionally selects that season's team data. It does not define an as-of date or prevent future-data leakage in historical evaluation. Confirm this interpretation with the team before acceptance; an evaluation cutoff would need its own explicit contract.
 
-The matching [response example](../../shared/examples/prediction-response.json) contains `matchup`, a nonempty `predictions` array, optional `simulations`, and an optional `aggregate`. A scheduled-game response also includes `gameId`, and its matchup must match that game's teams and season. Custom responses omit `gameId`; result IDs identify outputs, not persisted records. IDs need not survive a process restart in the MVP.
+The matching [response example](../../shared/examples/prediction-response.json) contains `matchup`, a `predictions` array, optional `simulations`, an optional `aggregate`, and optional `failures`. `predictions` is empty only when every prediction failed and a simulation succeeded. Partial failure rules are in [the partial results ADR](../decisions/2026-11-30-partial-prediction-results.md). A scheduled-game response also includes `gameId`, and its matchup must match that game's teams and season. Custom responses omit `gameId`; result IDs identify outputs, not persisted records. IDs need not survive a process restart in the MVP.
 
 ```json
 {
@@ -149,10 +150,9 @@ Before merging, review the contracts with the team, confirm season meaning and t
 ## Deferred additions
 
 - LLM prediction summary response: generated explanation, provenance, and failure behavior need a later contract. No summary placeholder appears in core payloads.
-- Model accuracy badges: metric definition, evaluation dataset, period, sample count, and thresholds must precede High/Medium/Low labels.
 - Rich venue information and imagery beyond the existing optional venue value object; no additional feed data is assumed.
 - Database persistence and durable prediction history, if adopted after MVP. Core schemas remain independent of storage.
-- Asynchronous jobs, partial failures, pagination envelopes, historical evaluation cutoffs, custom ratings, tunable algorithm parameters, exposed aggregation weights, and model versions only when their features are agreed.
+- Asynchronous jobs, pagination envelopes, historical evaluation cutoffs, custom ratings, tunable algorithm parameters, exposed aggregation weights, and model versions only when their features are agreed.
 - Explicit home/away probabilities for every single-method output may simplify UI display; this would require a reviewed change to the shared PredictionResult model.
 
 Team records and rankings visible in the mockup already have domain definitions. Their standalone API schemas should be added when their MVP consumption is confirmed; the image alone does not commit those endpoints or require new performance-metric contracts.
@@ -273,9 +273,10 @@ Example: [matchup.json](../../shared/examples/matchup.json).
 |---|---|---|---|
 | `matchup` | `matchup.schema.json` | yes | See referenced definition / semantics above. |
 | `gameId` | `common.schema.json#/$defs/identifier` | no | See referenced definition / semantics above. |
-| `predictions` | `array of single-prediction-result.schema.json` | yes | minItems=1 |
+| `predictions` | `array of single-prediction-result.schema.json` | yes | See referenced definition / semantics above. |
 | `simulations` | `array of simulation-outcome.schema.json` | no | minItems=1 |
 | `aggregate` | `aggregated-prediction-outcome.schema.json` | no | See referenced definition / semantics above. |
+| `failures` | `array of object` (`method`, `code`, `message`) | no | minItems=1 |
 
 Example: [prediction-response.json](../../shared/examples/prediction-response.json).
 
@@ -370,7 +371,8 @@ Unknown response fields are rejected. HTTP consumers should validate against
 `game-response.schema.json`; the canonical `game.schema.json` is unchanged.
 
 Optional `predictions` follows `game-predictions.schema.json`. It is present only for
-games queued by the startup prediction job, and is omitted otherwise.
+games queued by the startup prediction job or the [season replay](season-replay.md),
+and is omitted otherwise.
 
 | Field | Type / structure | Required | Constraints |
 |---|---|---|---|
@@ -380,15 +382,55 @@ games queued by the startup prediction job, and is omitted otherwise.
 | `models[].displayName` | `model-descriptor.schema.json#/properties/displayName` | yes | |
 | `models[].prediction` | `single-prediction-result.schema.json` | yes | |
 | `models[].simulation` | `simulation-outcome.schema.json` | no | simulation models only |
-| `aggregate` | `aggregated-prediction-outcome.schema.json` | no | `AVAILABLE` only; omitted until consensus is calculated (#137) |
+| `aggregate` | `aggregated-prediction-outcome.schema.json` | no | `AVAILABLE` only; `WEIGHTED_AVERAGE` consensus; omitted when no weighted model succeeded |
+| `replay` | object | no | present only for predictions made by the season replay |
+| `replay.asOfWeek` | integer | yes | ≥ 1; the game's season week |
+| `replay.asOf` | UTC date-time | yes | start of that week; models saw only games completed before it |
+| `replay.dataSnapshotId` | non-blank string | no | the as-of snapshot used; absent while `PENDING` or when publication failed |
 
-Only successful model results are returned; failed models are left out. See the
-[decision record](../decisions/2026-11-15-embedded-game-predictions.md) and
-[game-predictions.json](../../shared/examples/game-predictions.json).
+Only successful model results are returned; failed models are left out. The
+aggregate combines only successful models with a configured weight, and its
+`contributingResultIds` reference their `prediction.id` values. It is kept with the
+game's pregame prediction after the game becomes `FINAL`. Predictions without `replay`
+were made before kickoff; those with `replay` were made after the game from earlier
+weeks' results only, and never replace a prediction made before kickoff. See the decision records
+for [embedded predictions](../decisions/2026-11-15-embedded-game-predictions.md) and
+[consensus weights](../decisions/2026-12-03-mvp-consensus-weights.md),
+[the season replay](../decisions/2026-12-04-season-replay.md), and
+[game-response.json](../../shared/examples/game-response.json).
+
+### ModelPerformanceReport
+
+`GET /api/models/performance?season=2026` returns each model's evaluated winner-pick
+accuracy for one season, for the Game Breakdown's accuracy badges (#121). A missing,
+non-integer, or nonpositive season returns `400`. A season without evaluated games returns
+an empty `models` list.
+
+| Field | Type / structure | Required | Constraints |
+|---|---|---|---|
+| `season` | integer | yes | ≥ 1 |
+| `metric` | `WINNER_ACCURACY` | yes | correct winner picks ÷ games evaluated |
+| `periodStart`, `periodEnd` | UTC date-time | no | first and last evaluated game; both or neither |
+| `thresholds.high`, `thresholds.medium` | number | yes | 0 to 1; HIGH at or above `high`, MEDIUM at or above `medium`, LOW below |
+| `thresholds.minGames` | integer | yes | ≥ 1; fewer games means no tier |
+| `models[].modelId`, `displayName`, `method` | as in model-descriptor | yes | |
+| `models[].gamesEvaluated` | integer | yes | ≥ 1 |
+| `models[].correct` | integer | yes | ≥ 0 |
+| `models[].accuracy` | number | yes | 0 to 1 |
+| `models[].tier` | `HIGH`, `MEDIUM`, or `LOW` | no | omitted below `minGames` |
+
+The evaluation dataset is the season's stored predictions for completed games: a game
+counts for a model when it is `FINAL`, has a winner (ties are left out), and has an
+`AVAILABLE` prediction from that model. Those predictions were made before kickoff or by
+the [season replay](season-replay.md) from earlier weeks' results only. This is the same
+count as Game History's model performance cards. Confidence is not accuracy: the tier does
+not depend on any one prediction. See the
+[decision record](../decisions/2026-12-06-evaluated-model-accuracy.md) and
+[model-performance-report.json](../../shared/examples/model-performance-report.json).
 
 ### TeamResponse
 
-`GET /teams` returns an array of TeamResponse objects; `GET /teams/{teamId}` returns one.
+`GET /api/teams` returns an array of TeamResponse objects; `GET /api/teams/{teamId}` returns one.
 Each object is the complete Team schema, including required `id`, `name`, and `conference`,
 plus available optional fields such as `shortName` and `logoUrl`. Unavailable optional
 fields are omitted, never null. Unknown response fields are rejected. Records and rankings

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gamesense.dev/schemas/model-performance-report.schema.json",
+  "title": "ModelPerformanceReport",
+  "description": "GET /api/models/performance?season=: each model's evaluated winner-pick accuracy for one season. A game counts for a model when it is FINAL, has a winner (ties are left out), and has an AVAILABLE stored prediction from that model, made before kickoff or by the season replay from earlier weeks' results only. accuracy is correct / gamesEvaluated. tier is HIGH at or above thresholds.high, MEDIUM at or above thresholds.medium, and LOW below; it is omitted when gamesEvaluated is below thresholds.minGames. periodStart and periodEnd are the first and last evaluated games' scheduled times and are omitted when no game was evaluated. Models with no evaluated games are not listed.",
+  "type": "object",
+  "properties": {
+    "season": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "metric": {
+      "const": "WINNER_ACCURACY"
+    },
+    "periodStart": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "periodEnd": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "thresholds": {
+      "type": "object",
+      "properties": {
+        "high": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "medium": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "minGames": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "high",
+        "medium",
+        "minGames"
+      ],
+      "additionalProperties": false
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/modelPerformance"
+      }
+    }
+  },
+  "required": [
+    "season",
+    "metric",
+    "thresholds",
+    "models"
+  ],
+  "additionalProperties": false,
+  "dependentRequired": {
+    "periodStart": [
+      "periodEnd"
+    ],
+    "periodEnd": [
+      "periodStart"
+    ]
+  },
+  "$defs": {
+    "modelPerformance": {
+      "type": "object",
+      "properties": {
+        "modelId": {
+          "$ref": "model-descriptor.schema.json#/properties/modelId"
+        },
+        "displayName": {
+          "$ref": "model-descriptor.schema.json#/properties/displayName"
+        },
+        "method": {
+          "$ref": "common.schema.json#/$defs/predictionMethod"
+        },
+        "gamesEvaluated": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "correct": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accuracy": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tier": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        }
+      },
+      "required": [
+        "modelId",
+        "displayName",
+        "method",
+        "gamesEvaluated",
+        "correct",
+        "accuracy"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -4,6 +4,7 @@ import static com.ou.capstone.prediction.results.PredictionResultFixtures.determ
 import static com.ou.capstone.prediction.results.PredictionResultFixtures.matchup;
 import static com.ou.capstone.prediction.results.PredictionResultFixtures.result;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,14 +15,18 @@ import com.ou.capstone.data.InMemoryCanonicalDataStore;
 import com.ou.capstone.domain.Game;
 import com.ou.capstone.domain.GameStatus;
 import com.ou.capstone.prediction.client.PredictionTransportException;
+import com.ou.capstone.prediction.contract.AggregatedPredictionOutcome;
+import com.ou.capstone.prediction.contract.AggregationStrategy;
 import com.ou.capstone.prediction.contract.Matchup;
 import com.ou.capstone.prediction.contract.PredictionMethod;
+import com.ou.capstone.prediction.orchestration.PredictionAggregator;
 import com.ou.capstone.prediction.orchestration.PredictionInputException;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,6 +41,8 @@ class StartupPredictionServiceTest {
   private final InMemoryPredictionResultStore results = new InMemoryPredictionResultStore();
   private final PredictionOrchestrator orchestrator = mock(PredictionOrchestrator.class);
   private final ExecutorService executor = Executors.newSingleThreadExecutor();
+  private final PredictionAggregator aggregator =
+      new PredictionAggregator(Map.of("elo-v1", 1.0, "glicko2", 3.0));
 
   @AfterEach
   void stopExecutor() {
@@ -60,10 +67,15 @@ class StartupPredictionServiceTest {
   }
 
   @SuppressWarnings("unchecked")
-  private StartupPredictionService service(boolean enabled, PredictionOrchestrator available) {
-    ObjectProvider<PredictionOrchestrator> provider = mock(ObjectProvider.class);
+  private static <T> ObjectProvider<T> provider(T available) {
+    ObjectProvider<T> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable()).thenReturn(available);
-    return new StartupPredictionService(provider, data, results, enabled, executor);
+    return provider;
+  }
+
+  private StartupPredictionService service(boolean enabled, PredictionOrchestrator available) {
+    return new StartupPredictionService(
+        provider(available), provider(aggregator), data, results, enabled, executor);
   }
 
   private void awaitCompletion(Optional<Future<?>> job) throws Exception {
@@ -98,16 +110,59 @@ class StartupPredictionServiceTest {
   }
 
   @Test
+  void storesTheWeightedConsensusWithTheModelResults() throws Exception {
+    data.load(List.of(), List.of(game("scheduled", 2026, GameStatus.SCHEDULED)));
+    Matchup matchup = matchup("home", "away");
+    when(orchestrator.predictGame("scheduled"))
+        .thenReturn(
+            result(
+                "scheduled",
+                matchup,
+                deterministic(matchup, "elo-v1", "Elo", PredictionMethod.ELO, "away", 0.8),
+                deterministic(
+                    matchup, "glicko2", "Glicko-2", PredictionMethod.GLICKO2, "home", 0.8)));
+
+    awaitCompletion(service(true, orchestrator).start(2026));
+
+    // Home probability: (1 * 0.2 + 3 * 0.8) / 4 = 0.65.
+    AggregatedPredictionOutcome aggregate = results.find("scheduled").orElseThrow().aggregate();
+    assertThat(aggregate.aggregationStrategy()).isEqualTo(AggregationStrategy.WEIGHTED_AVERAGE);
+    assertThat(aggregate.predictedWinnerTeamId()).isEqualTo("home");
+    assertThat(aggregate.confidence()).isCloseTo(0.65, within(1e-9));
+    assertThat(aggregate.contributingResultIds())
+        .containsExactly("elo-v1-prediction", "glicko2-prediction");
+  }
+
+  @Test
+  void missingAggregatorStoresModelsWithoutConsensus() throws Exception {
+    data.load(List.of(), List.of(game("scheduled", 2026, GameStatus.SCHEDULED)));
+    Matchup matchup = matchup("home", "away");
+    when(orchestrator.predictGame("scheduled"))
+        .thenReturn(
+            result(
+                "scheduled",
+                matchup,
+                deterministic(matchup, "elo-v1", "Elo", PredictionMethod.ELO)));
+    StartupPredictionService startup =
+        new StartupPredictionService(
+            provider(orchestrator), provider(null), data, results, true, executor);
+
+    awaitCompletion(startup.start(2026));
+
+    GamePredictions stored = results.find("scheduled").orElseThrow();
+    assertThat(stored.state()).isEqualTo(PredictionState.AVAILABLE);
+    assertThat(stored.aggregate()).isNull();
+  }
+
+  @Test
   void skipsScheduledFeedEntriesThatHaveAlreadyStartedOrBecomePostponed() throws Exception {
     for (Instant now : List.of(Instant.EPOCH, Instant.EPOCH.plusSeconds(86400))) {
       InMemoryCanonicalDataStore liveData =
           new InMemoryCanonicalDataStore(Clock.fixed(now, ZoneOffset.UTC));
       liveData.load(List.of(), List.of(game("past-kickoff", 2026, GameStatus.SCHEDULED)));
-      @SuppressWarnings("unchecked")
-      ObjectProvider<PredictionOrchestrator> provider = mock(ObjectProvider.class);
-      when(provider.getIfAvailable()).thenReturn(orchestrator);
       StartupPredictionService startup =
-          new StartupPredictionService(provider, liveData, results, true, executor);
+          new StartupPredictionService(
+              provider(orchestrator), provider(aggregator), liveData, results, true, executor);
 
       awaitCompletion(startup.start(2026));
 

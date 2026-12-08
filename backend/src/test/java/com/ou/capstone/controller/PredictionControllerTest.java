@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.ou.capstone.prediction.contract.AggregatedPredictionOutcome;
+import com.ou.capstone.prediction.contract.AggregationStrategy;
 import com.ou.capstone.prediction.contract.ErrorCode;
 import com.ou.capstone.prediction.contract.Matchup;
 import com.ou.capstone.prediction.contract.PredictionMethod;
@@ -44,7 +46,7 @@ class PredictionControllerTest {
 
   private org.springframework.test.web.servlet.ResultActions submit(String body) throws Exception {
     return mvc.perform(
-        post("/predictions/custom").contentType(MediaType.APPLICATION_JSON).content(body));
+        post("/api/predictions/custom").contentType(MediaType.APPLICATION_JSON).content(body));
   }
 
   @Test
@@ -54,7 +56,7 @@ class PredictionControllerTest {
         new SinglePredictionResult(
             "p1", PredictionMethod.ELO, HOME, 0.7, Instant.EPOCH, null, null);
     when(service.predict(any()))
-        .thenReturn(new PredictionResponse(matchup, List.of(prediction), null));
+        .thenReturn(new PredictionResponse(matchup, List.of(prediction), null, null, null));
 
     submit(BODY)
         .andExpect(status().isOk())
@@ -62,6 +64,34 @@ class PredictionControllerTest {
         .andExpect(jsonPath("$.predictions[0].method").value("ELO"))
         .andExpect(jsonPath("$.gameId").doesNotExist())
         .andExpect(jsonPath("$.simulations").doesNotExist());
+  }
+
+  @Test
+  void partialResultReturns200WithFailuresAndAggregate() throws Exception {
+    var matchup = new Matchup(HOME, AWAY, 2025, true);
+    var prediction =
+        new SinglePredictionResult(
+            "p1", PredictionMethod.ELO, HOME, 0.7, Instant.EPOCH, null, null);
+    var aggregate =
+        new AggregatedPredictionOutcome(
+            "a1", AggregationStrategy.AVERAGE, List.of("p1"), HOME, 0.7, Instant.EPOCH);
+    var failure =
+        new PredictionResponse.FailedExecution(
+            PredictionMethod.GLICKO2,
+            ErrorCode.PREDICTION_FAILED,
+            "Prediction service request timed out.");
+    when(service.predict(any()))
+        .thenReturn(
+            new PredictionResponse(
+                matchup, List.of(prediction), null, aggregate, List.of(failure)));
+
+    submit(BODY)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.predictions[0].id").value("p1"))
+        .andExpect(jsonPath("$.aggregate.contributingResultIds[0]").value("p1"))
+        .andExpect(jsonPath("$.aggregate.aggregationStrategy").value("AVERAGE"))
+        .andExpect(jsonPath("$.failures[0].method").value("GLICKO2"))
+        .andExpect(jsonPath("$.failures[0].code").value("PREDICTION_FAILED"));
   }
 
   @Test

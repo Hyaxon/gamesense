@@ -1,0 +1,145 @@
+.consensus-prediction {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.consensus-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.consensus-heading .region-description {
+  margin: 0.65rem 0 0;
+}
+
+.models-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  color: #1f6b3a;
+  background: #e8f5ec;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.consensus-message {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.consensus-error {
+  border-color: #feb2b2;
+  color: #9b2c2c;
+}
+
+.consensus-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 2rem;
+}
+
+.consensus-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.consensus-eyebrow {
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.consensus-favored {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.consensus-who {
+  display: flex;
+  flex-direction: column;
+}
+
+.consensus-pct {
+  color: #1f6b3a;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.consensus-team {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.consensus-sub {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.consensus-note {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.win-bar-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.win-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.win-bar {
+  display: flex;
+  height: 0.75rem;
+  gap: 3px;
+}
+
+/* Each side is its own pill. Neutral colors are used when a team has no color of its own. */
+.win-bar-a,
+.win-bar-b {
+  border-radius: 9999px;
+}
+
+.win-bar-a {
+  background-color: #5b7db1;
+}
+
+.win-bar-b {
+  background-color: #a0aec0;
+}
+
+.win-bar-caption {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 800px) {
+  .consensus-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .consensus-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+}

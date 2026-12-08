@@ -40,7 +40,7 @@ export default function PredictionMethods({
   )
 
   const rows = []
-  if (aggregate) {
+  if (teamA && aggregate) {
     rows.push(
       toRow(
         'consensus',
@@ -51,7 +51,7 @@ export default function PredictionMethods({
       ),
     )
   }
-  predictions.forEach((p) =>
+  ;(teamA ? predictions : []).forEach((p) =>
     rows.push(
       toRow(
         p.id,
@@ -76,7 +76,7 @@ export default function PredictionMethods({
         {errorMessage}
       </p>
     )
-  } else if (status !== 'ready' || rows.length === 0) {
+  } else if (status !== 'ready' || !teamA || rows.length === 0) {
     body = (
       <p className="methods-message">
         Generate predictions to compare each model&apos;s result.
@@ -107,8 +107,9 @@ export default function PredictionMethods({
     <div className="prediction-methods">
       <h2 id="methods-title">Prediction methods</h2>
       <p className="region-description">
-        Compare each model&apos;s {teamA.name} win probability. Accuracy labels
-        describe model performance, not certainty of this result.
+        Compare each model&apos;s {teamA ? `${teamA.name} ` : ''}win
+        probability. Accuracy labels describe model performance, not certainty
+        of this result.
       </p>
       {body}
     </div>

@@ -18,7 +18,7 @@ function SummaryCards({ games }) {
       <div className="panel summary-card">
         <p className="summary-label">Games reviewed</p>
         <p className="summary-value">{summary.reviewed}</p>
-        <p className="summary-hint">Completed games in this view</p>
+        <p className="summary-hint">Completed games with a consensus pick</p>
       </div>
       <div className="panel summary-card">
         <p className="summary-label">Correct consensus picks</p>
@@ -46,15 +46,26 @@ function SummaryCards({ games }) {
   )
 }
 
-// Pick and outcome cells distinguish games with no stored prediction from games
-// still waiting for a consensus.
+const replayTitle = (replay) =>
+  `Predicted after the game by the season replay, using only results from before week ${replay.week}`
+
+// Pick and outcome cells distinguish games with no stored prediction, games still
+// being predicted, and games waiting for a consensus.
 function PickCells({ game }) {
-  const { state, consensus } = game.predictions
+  const { state, consensus, replay } = game.predictions
   if (state === PredictionState.NONE) {
     return (
       <>
         <td className="muted">No pregame prediction</td>
         <td className="muted">No pregame prediction</td>
+      </>
+    )
+  }
+  if (state === PredictionState.PENDING) {
+    return (
+      <>
+        <td className="muted">Prediction pending</td>
+        <td />
       </>
     )
   }
@@ -73,7 +84,13 @@ function PickCells({ game }) {
         <span className="cell-main">
           {consensus.teamName} · {consensus.percentage}%
         </span>
-        <span className="cell-sub">Win probability</span>
+        {replay ? (
+          <span className="cell-sub" title={replayTitle(replay)}>
+            Win probability · Replayed
+          </span>
+        ) : (
+          <span className="cell-sub">Win probability</span>
+        )}
       </td>
       <td>
         {outcome && (
@@ -162,6 +179,12 @@ function CompletedGamesTable({ games }) {
           <p className="table-footer">
             Showing all {games.length} completed games
           </p>
+          {games.some((game) => game.predictions.replay) && (
+            <p className="table-footer">
+              Replayed picks were made after the game, using only results from
+              earlier weeks.
+            </p>
+          )}
         </>
       )}
     </section>

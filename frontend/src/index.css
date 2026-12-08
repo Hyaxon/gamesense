@@ -183,6 +183,17 @@ button:focus-visible {
   border-bottom-color: currentColor;
 }
 
+/* Pages without a UI yet: visible but not clickable. */
+.navigation-link.is-disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.navigation-link.is-disabled:hover {
+  background: none;
+}
+
 .settings-item {
   margin-inline-start: auto;
 }

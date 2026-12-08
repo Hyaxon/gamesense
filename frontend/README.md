@@ -1,6 +1,6 @@
 # GameSense Frontend
 
-The React frontend for GameSense, built with Vite. The shared application shell provides branding, responsive navigation, and a consistent content container. The Games page lists upcoming games beside a Game Breakdown for the selected game, and Game History compares completed games with their stored predictions. Both pages render from the Java Games API, including its embedded predictions. Other application routes render a blank canvas.
+The React frontend for GameSense, built with Vite. The shared application shell provides branding, responsive navigation, and a consistent content container. The Games page lists upcoming games beside a Game Breakdown for the selected game, and Game History compares completed games with their stored predictions. Both pages render from the Java Games API, including its embedded predictions. The Custom Predictor runs every prediction model for a matchup through the Java Predictions API. Other application routes render a blank canvas.
 
 ## Requirements
 
@@ -47,25 +47,27 @@ The prototype prediction validator lives in `src/utils/predictionValidation.js`,
 
 ## Shared layout and routes
 
-`App.jsx` defines nested React Router routes beneath `MainLayout`. The layout renders `TopNavigation` and a main content container with an `Outlet` for the current page. The root URL redirects to `/games`, which renders `GamesPage`. Game History renders current-season final results at `/game-history`. Other routes currently leave the main content area blank, including unknown URLs.
+`App.jsx` defines nested React Router routes beneath `MainLayout`. The layout renders `TopNavigation` and a main content container with an `Outlet` for the current page. The root URL redirects to `/games`, which renders `GamesPage`. Game History renders current-season final results at `/game-history`, and the Custom Predictor renders at `/predictions`.
 
-| URL             | Navigation label                |
-| --------------- | ------------------------------- |
-| `/games`        | Games                           |
-| `/teams`        | Teams                           |
-| `/predictions`  | Custom Predictor                |
-| `/game-history` | Game History                    |
-| `/standings`    | Standings                       |
-| `/settings`     | Settings (gear icon on desktop) |
+Pages without a UI yet are disabled. They stay in the navigation, dimmed with a "Coming soon" tooltip, but are not links and have no route. Their URLs, and unknown URLs, redirect to `/games`.
 
-The main navigation labels and paths are defined in `src/routes.js`. To implement a page, add its route beneath `MainLayout` in `App.jsx` with the page component as its element, replacing the corresponding blank route. The shared container supplies the outer spacing: responsive side gutters from 16px to 32px, top and bottom padding from 16px to 24px, and a maximum width of 1640px. It fills the available height below the header. The global `--layout-spacing` variable also controls the gap between Games regions and their inner padding. Future pages control their own content and surfaces within these boundaries.
+| URL             | Navigation label                | Status   |
+| --------------- | ------------------------------- | -------- |
+| `/games`        | Games                           | Enabled  |
+| `/teams`        | Teams                           | Disabled |
+| `/predictions`  | Custom Predictor                | Enabled  |
+| `/game-history` | Game History                    | Enabled  |
+| `/standings`    | Standings                       | Disabled |
+| `/settings`     | Settings (gear icon on desktop) | Disabled |
+
+The navigation labels, paths, and `enabled` flags are defined in `src/routes.js`. To implement a page, set its `enabled` flag to `true` and add its component to `PAGES` in `App.jsx`. The shared container supplies the outer spacing: responsive side gutters from 16px to 32px, top and bottom padding from 16px to 24px, and a maximum width of 1640px. It fills the available height below the header. The global `--layout-spacing` variable also controls the gap between Games regions and their inner padding. Future pages control their own content and surfaces within these boundaries.
 
 At widths of 1088px and below, the navigation collapses behind a Menu button. Selecting a link closes the menu. Escape closes it and returns focus to the button. Active links have a visible indicator and `aria-current="page"`. Keyboard users can also use the skip-to-content link.
 
 For a manual layout check:
 
 1. Run `npm run dev` and visit the local URL.
-2. Navigate to every available route and confirm the header and active indicator. Games shows its two regions; the other pages remain blank.
+2. Navigate to every enabled route and confirm the header and active indicator. Confirm Teams, Standings, and Settings are dimmed and not clickable, and that visiting `/teams` directly returns to `/games`.
 3. Reload a route directly and use browser Back/Forward to verify navigation.
 4. Resize to desktop, tablet, and phone widths, including 320px. Confirm the Menu button reveals all links and the page has no horizontal overflow.
 5. Use Tab to reach the skip link and navigation. Verify visible focus and Escape behavior in the open mobile menu.
@@ -80,12 +82,12 @@ Each GameCard row shows a logo placeholder, the matchup, each team's conference 
 
 The Game Breakdown renders the selected game from the list response, without another request: matchup, date, both teams, the consensus box, and one row per model the API returned with its win chance. Model rows come from the API, so models that are not implemented or did not succeed do not appear.
 
+Each model row also shows a High, Medium, or Low accuracy badge from `GET /api/models/performance?season=<current season>` (`useModelPerformance`). The badge is the model's winner-pick accuracy over the season's completed games, not the confidence of this prediction, so it is the same for every game. The row's ⓘ tooltip and the badge's tooltip explain the figure and the thresholds. A model missing from the report, or evaluated on fewer games than the minimum, shows no badge, and so does every row if the report cannot be loaded.
+
 Placeholders follow the design's dependencies on other tickets:
 
 | Element                           | Shown now                                                        | Owned by           |
 | --------------------------------- | ---------------------------------------------------------------- | ------------------ |
-| Consensus ring and box            | "Consensus unavailable" until the API returns an `aggregate`     | #137               |
-| Model accuracy badges             | Empty column                                                     | #121               |
 | Rankings and records              | Omitted                                                          | #117               |
 | Filters, search, sort, pagination | Omitted                                                          | #23, #24, #25, #26 |
 | Team logos and stadium banner     | Text badges and a generic banner                                 | Image sources      |
@@ -178,13 +180,14 @@ the frontend only reads them.
 The Game History navigation item opens `/game-history` and follows the Game
 History reference design in #68:
 
-- Summary cards: games reviewed, correct consensus picks, and consensus accuracy.
-  The consensus figures show Consensus unavailable until aggregates exist (#137).
+- Summary cards: games reviewed, correct consensus picks, and consensus accuracy,
+  counted only from games with a stored consensus (`aggregate`). The pick figures
+  show Consensus unavailable until one of those games can be scored.
 - Completed games table: date, matchup with its conference (or Nonconference),
   final score in matchup order, pregame pick, outcome, and a View recap placeholder
   (#73). Games without a stored prediction show No pregame prediction in the pick
-  and outcome columns; games with one show Consensus unavailable until an aggregate
-  exists, then the pick and a Correct or Missed badge.
+  and outcome columns; games with one show the consensus pick and a Correct or
+  Missed badge, or Consensus unavailable when no aggregate was stored.
 - Model performance cards: each model's correct winner picks across completed games
   with a stored prediction from that model, or an empty state when there are none.
 
@@ -205,6 +208,46 @@ Check newest-first ordering, zero scores, and the pick and outcome columns. Use 
 empty-store and backend-unavailable steps above to verify empty and error states.
 Automated tests cover season boundaries, service filters and failures, prediction
 mapping, consensus and model scoring, and the Games, Breakdown, and History states.
+
+## Custom Predictor
+
+The Custom Predictor at `/predictions` builds a matchup from teams loaded from
+`GET /api/teams` (`useTeams`) and runs every prediction model for it with
+`POST /api/predictions/custom` (`useCustomPrediction`). Mock data is not used.
+
+Generate predictions sends one `CustomPredictionRequest` containing only the
+`matchup`. It has no `methods`, so the API runs every available model, and no
+simulation settings. The venue decides which team is home: Neutral site and
+{Team B} home send Team B as home, {Team A} home sends Team A. The response maps
+to the page as follows:
+
+- `matchup` and `aggregate` fill "Your prediction": the context line, the
+  consensus percentage, the favored team, and the win probability bar.
+- `predictions` and `simulations` become Prediction Methods rows, each showing
+  Team A's win probability. Simulations show no trial details.
+- `failures` are listed under Prediction Methods as models that could not run.
+- Accuracy badges come from `GET /api/models/performance` for the current season,
+  matched by method. The consensus has no badge.
+
+Both result sections show loading while the request runs and the API's error
+message if it fails, including when the backend cannot be reached. Generate
+predictions stays disabled until two different teams are selected.
+
+| File                               | Responsibility                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------- |
+| `src/services/teamsApi.js`         | Fetch teams and throw for failed HTTP responses.                                 |
+| `src/services/predictionsApi.js`   | Post custom prediction requests and turn error responses into readable messages. |
+| `src/hooks/useTeams.js`            | Team query key, sorting, and cache policy.                                       |
+| `src/hooks/useCustomPrediction.js` | Prediction mutation; keeps the generated teams with the result.                  |
+| `src/utils/matchupRequest.js`      | Season and venue options and the `matchup` for each venue.                       |
+| `src/utils/customPrediction.js`    | Build the request and map the response for the result sections.                  |
+
+To validate, start the prediction service, then Java, as described in the
+[backend instructions](../backend/README.md#running-the-backend), then Vite.
+Open `/predictions`, pick two teams, and generate a neutral-site, a Team A home,
+and a Team B home prediction. Check each request payload in the browser's network
+tab, and check that a Team B favorite shows Team A's probability below 50%.
+Stop Java and generate again to see the error state.
 
 ## Project structure
 
