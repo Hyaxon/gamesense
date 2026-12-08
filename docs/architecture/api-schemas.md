@@ -51,7 +51,7 @@ All files are under [shared/schemas](../../shared/schemas/). Matching complete J
 | simulation-result | Standalone scheduled-game SimulationResult including gameId. |
 | aggregated-prediction-outcome | AggregatedPredictionResult fields without gameId for a containing response. |
 | aggregated-prediction-result | Standalone scheduled-game aggregate including gameId. |
-| prediction-response | Matchup, individual predictions, optional simulations, optional aggregate, and optional scheduled game reference. |
+| prediction-response | Matchup, individual predictions, optional simulations, optional aggregate, optional failed executions, and optional scheduled game reference. |
 | error | Shared failure response for the backend and prediction service. |
 | model-performance-report | Each model's evaluated winner-pick accuracy for one season, with sample counts, period, thresholds, and accuracy tier. |
 
@@ -74,7 +74,7 @@ A custom prediction does not require a game ID, date, venue, custom rating, or a
 
 `season` provisionally selects that season's team data. It does not define an as-of date or prevent future-data leakage in historical evaluation. Confirm this interpretation with the team before acceptance; an evaluation cutoff would need its own explicit contract.
 
-The matching [response example](../../shared/examples/prediction-response.json) contains `matchup`, a nonempty `predictions` array, optional `simulations`, and an optional `aggregate`. A scheduled-game response also includes `gameId`, and its matchup must match that game's teams and season. Custom responses omit `gameId`; result IDs identify outputs, not persisted records. IDs need not survive a process restart in the MVP.
+The matching [response example](../../shared/examples/prediction-response.json) contains `matchup`, a `predictions` array, optional `simulations`, an optional `aggregate`, and optional `failures`. `predictions` is empty only when every prediction failed and a simulation succeeded. Partial failure rules are in [the partial results ADR](../decisions/2026-11-30-partial-prediction-results.md). A scheduled-game response also includes `gameId`, and its matchup must match that game's teams and season. Custom responses omit `gameId`; result IDs identify outputs, not persisted records. IDs need not survive a process restart in the MVP.
 
 ```json
 {
@@ -152,7 +152,7 @@ Before merging, review the contracts with the team, confirm season meaning and t
 - LLM prediction summary response: generated explanation, provenance, and failure behavior need a later contract. No summary placeholder appears in core payloads.
 - Rich venue information and imagery beyond the existing optional venue value object; no additional feed data is assumed.
 - Database persistence and durable prediction history, if adopted after MVP. Core schemas remain independent of storage.
-- Asynchronous jobs, partial failures, pagination envelopes, historical evaluation cutoffs, custom ratings, tunable algorithm parameters, exposed aggregation weights, and model versions only when their features are agreed.
+- Asynchronous jobs, pagination envelopes, historical evaluation cutoffs, custom ratings, tunable algorithm parameters, exposed aggregation weights, and model versions only when their features are agreed.
 - Explicit home/away probabilities for every single-method output may simplify UI display; this would require a reviewed change to the shared PredictionResult model.
 
 Team records and rankings visible in the mockup already have domain definitions. Their standalone API schemas should be added when their MVP consumption is confirmed; the image alone does not commit those endpoints or require new performance-metric contracts.
@@ -273,9 +273,10 @@ Example: [matchup.json](../../shared/examples/matchup.json).
 |---|---|---|---|
 | `matchup` | `matchup.schema.json` | yes | See referenced definition / semantics above. |
 | `gameId` | `common.schema.json#/$defs/identifier` | no | See referenced definition / semantics above. |
-| `predictions` | `array of single-prediction-result.schema.json` | yes | minItems=1 |
+| `predictions` | `array of single-prediction-result.schema.json` | yes | See referenced definition / semantics above. |
 | `simulations` | `array of simulation-outcome.schema.json` | no | minItems=1 |
 | `aggregate` | `aggregated-prediction-outcome.schema.json` | no | See referenced definition / semantics above. |
+| `failures` | `array of object` (`method`, `code`, `message`) | no | minItems=1 |
 
 Example: [prediction-response.json](../../shared/examples/prediction-response.json).
 
