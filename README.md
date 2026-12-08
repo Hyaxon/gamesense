@@ -128,6 +128,33 @@ See the [connectivity guide](docs/architecture/prediction-service-connectivity.m
 for configuration, restart limitations, and a Java-to-Python publish-and-execute
 smoke check using synthetic data.
 
+## Run with Docker
+
+Requirements are Docker with Compose. From the repository root:
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:3000>. The frontend container serves the built UI and
+forwards `/api` requests to the backend, so no Vite dev server is needed. The
+backend reaches Python at `http://prediction:8000`. The first build downloads
+dependencies and can take several minutes. `docker compose down` stops the stack.
+
+The backend fetches the live game feed at startup, so it needs internet access.
+Each container has a health check; `docker compose ps` shows their status. Only
+the frontend port is published.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FRONTEND_PORT` | `3000` | Host port for the web UI |
+| `PREDICTION_SERVICE_BASE_URL` | `http://prediction:8000` | Where the backend finds Python |
+| `BACKEND_URL` | `http://backend:8080` | Where the frontend proxies `/api` |
+| `PREDICTION_SNAPSHOT_PATH` | empty | Optional snapshot file inside the Python image |
+
+Set variables in your shell or a `.env` file next to `compose.yaml`. Other backend
+settings (see the backend README) can be added under `backend.environment`.
+
 ## Testing and code quality
 
 GitHub Actions runs Java, Python, frontend, shared-schema, and Markdown checks.
