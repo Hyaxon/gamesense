@@ -1,6 +1,6 @@
 # GameSense Frontend
 
-The React frontend for GameSense, built with Vite. The shared application shell provides branding, responsive navigation, and a consistent content container. The Games page lists upcoming games beside a Game Breakdown for the selected game, and Game History compares completed games with their stored predictions. Both pages render from the Java Games API, including its embedded predictions. Other application routes render a blank canvas.
+The React frontend for GameSense, built with Vite. The shared application shell provides branding, responsive navigation, and a consistent content container. The Games page lists upcoming games beside a Game Breakdown for the selected game, and Game History compares completed games with their stored predictions. Both pages render from the Java Games API, including its embedded predictions. The Custom Predictor runs every prediction model for a matchup through the Java Predictions API. Other application routes render a blank canvas.
 
 ## Requirements
 
@@ -208,6 +208,46 @@ Check newest-first ordering, zero scores, and the pick and outcome columns. Use 
 empty-store and backend-unavailable steps above to verify empty and error states.
 Automated tests cover season boundaries, service filters and failures, prediction
 mapping, consensus and model scoring, and the Games, Breakdown, and History states.
+
+## Custom Predictor
+
+The Custom Predictor at `/predictions` builds a matchup from teams loaded from
+`GET /api/teams` (`useTeams`) and runs every prediction model for it with
+`POST /api/predictions/custom` (`useCustomPrediction`). Mock data is not used.
+
+Generate predictions sends one `CustomPredictionRequest` containing only the
+`matchup`. It has no `methods`, so the API runs every available model, and no
+simulation settings. The venue decides which team is home: Neutral site and
+{Team B} home send Team B as home, {Team A} home sends Team A. The response maps
+to the page as follows:
+
+- `matchup` and `aggregate` fill "Your prediction": the context line, the
+  consensus percentage, the favored team, and the win probability bar.
+- `predictions` and `simulations` become Prediction Methods rows, each showing
+  Team A's win probability. Simulations show no trial details.
+- `failures` are listed under Prediction Methods as models that could not run.
+- Accuracy badges come from `GET /api/models/performance` for the current season,
+  matched by method. The consensus has no badge.
+
+Both result sections show loading while the request runs and the API's error
+message if it fails, including when the backend cannot be reached. Generate
+predictions stays disabled until two different teams are selected.
+
+| File                               | Responsibility                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------- |
+| `src/services/teamsApi.js`         | Fetch teams and throw for failed HTTP responses.                                 |
+| `src/services/predictionsApi.js`   | Post custom prediction requests and turn error responses into readable messages. |
+| `src/hooks/useTeams.js`            | Team query key, sorting, and cache policy.                                       |
+| `src/hooks/useCustomPrediction.js` | Prediction mutation; keeps the generated teams with the result.                  |
+| `src/utils/matchupRequest.js`      | Season and venue options and the `matchup` for each venue.                       |
+| `src/utils/customPrediction.js`    | Build the request and map the response for the result sections.                  |
+
+To validate, start the prediction service, then Java, as described in the
+[backend instructions](../backend/README.md#running-the-backend), then Vite.
+Open `/predictions`, pick two teams, and generate a neutral-site, a Team A home,
+and a Team B home prediction. Check each request payload in the browser's network
+tab, and check that a Team B favorite shows Team A's probability below 50%.
+Stop Java and generate again to see the error state.
 
 ## Project structure
 

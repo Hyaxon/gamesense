@@ -430,7 +430,7 @@ not depend on any one prediction. See the
 
 ### TeamResponse
 
-`GET /teams` returns an array of TeamResponse objects; `GET /teams/{teamId}` returns one.
+`GET /api/teams` returns an array of TeamResponse objects; `GET /api/teams/{teamId}` returns one.
 Each object is the complete Team schema, including required `id`, `name`, and `conference`,
 plus available optional fields such as `shortName` and `logoUrl`. Unavailable optional
 fields are omitted, never null. Unknown response fields are rejected. Records and rankings

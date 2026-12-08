@@ -103,14 +103,14 @@ http://localhost:8080
 ---
 
 Startup ingestion is enabled by default. `BackendApplication` implements `ApplicationRunner`
-and loads the live current-season feed first, then the packaged historical dataset.
+and attempts to load the live current-season feed, then loads the packaged historical dataset.
 Maven copies `data/historical/Schedule-2025.json` into the application classpath at build time,
-so historical loading does not depend on the launch directory. Network access is still required
-for the live feed. An ingestion error fails startup;
-if the live fetch fails, the historical load is not attempted. Wait for startup to complete
-before testing loaded results. After ingestion succeeds, Java publishes live-season snapshots
-to Python and stores the returned IDs. Start Python first; it can start without a snapshot
-file. Publication failures are logged without failing backend startup. Set
+so historical loading does not depend on the launch directory. If the live feed is unavailable
+or returns unusable data, the backend logs a warning and continues with historical data; failures
+loading the historical dataset still fail startup. Wait for startup to complete before testing
+loaded results. After live ingestion succeeds, Java publishes live-season snapshots to Python and
+stores the returned IDs. Start Python first; it can start without a snapshot file. Publication
+failures are logged without failing backend startup. Set
 `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false` to skip publishing while retaining ingestion.
 Java then predicts every scheduled game in each live season in the background (see
 [Startup predictions](#startup-predictions)).
@@ -168,7 +168,7 @@ The backend can pull current-season college football data from the mentor-provid
 - The `Source*` records (in `ingestion/source/`) mirror the external format exactly (every value is a raw string). They are shared by the current-season and historical paths and stay separate from the domain models; the shared mapper in `ingestion/` converts them into `Team`/`Game`. See [Data Ingestion and Retrieval](#data-ingestion-and-retrieval).
 - The feed puts a small HTML stub in front of the JSON, so the client skips ahead to the first `{` before parsing.
 - Any failure (unreachable, timeout, non-2xx status, invalid JSON, or a response with no teams) is thrown as a `DataSourceException`, so callers can handle it. The startup runner lets this exception propagate, failing startup.
-- Loaded canonical games are exposed through `/api/games` and teams through `/teams`. There is no HTTP endpoint to trigger ingestion or return the raw feed.
+- Loaded canonical games are exposed through `/api/games` and teams through `/api/teams`. There is no HTTP endpoint to trigger ingestion or return the raw feed.
 
 ### Configuration
 
@@ -356,7 +356,7 @@ For readable JSON, omit headers and pipe the body to a formatter:
 curl -s 'http://localhost:8080/api/games?season=2025' | python3 -m json.tool
 ```
 
-### `GET /teams`
+### `GET /api/teams`
 
 Returns `200` with a JSON array of teams. No matches returns `[]`.
 All parameters are optional; multiple parameters combine with AND.
@@ -369,7 +369,7 @@ All parameters are optional; multiple parameters combine with AND.
 Non-integer seasons return `400`. An unknown conference or a season with no loaded games
 returns an empty array. There is no pagination or explicit sorting.
 
-### `GET /teams/{teamId}`
+### `GET /api/teams/{teamId}`
 
 Returns `200` with one team object, or `404` when the canonical ID is not stored.
 Use `id`, not `externalId`, from a listing response. Responses follow the
@@ -382,16 +382,16 @@ omitted. Records and rankings are not included yet. See the
 Run these after starting the backend. Replace `TEAM_ID` with an ID from the listing endpoint.
 
 ```bash
-curl -i 'http://localhost:8080/teams'
-curl -i 'http://localhost:8080/teams?season=2025'
-curl -i 'http://localhost:8080/teams?conference=Big%20Ten'
-curl -i 'http://localhost:8080/teams/TEAM_ID'
-curl -i 'http://localhost:8080/teams/nonexistent'
+curl -i 'http://localhost:8080/api/teams'
+curl -i 'http://localhost:8080/api/teams?season=2025'
+curl -i 'http://localhost:8080/api/teams?conference=Big%20Ten'
+curl -i 'http://localhost:8080/api/teams/TEAM_ID'
+curl -i 'http://localhost:8080/api/teams/nonexistent'
 ```
 
 ### Shared prediction model selections
 
-Scheduled-game predictions and `POST /predictions/custom` use the same
+Scheduled-game predictions and `POST /api/predictions/custom` use the same
 `prediction.orchestration.models` list in `application.properties`. Define each
 index once, with the model ID, execution kind, and method from the Python registry.
 The method is required for custom request selection: Glicko-2 uses model ID
@@ -583,7 +583,7 @@ for each matchup. Stop the Python process with Ctrl+C afterward.
 
 ## Custom prediction endpoint
 
-`POST /predictions/custom` predicts a custom matchup (no game is created, no `gameId`
+`POST /api/predictions/custom` predicts a custom matchup (no game is created, no `gameId`
 returned). Request and response follow `custom-prediction-request.schema.json` and
 `prediction-response.schema.json`. Available only when
 `prediction.orchestration.enabled=true`.
@@ -632,4 +632,4 @@ execution failed:
 | Python unreachable, invalid response, model failure | 502 | `PREDICTION_FAILED` |
 | Interrupted or no models configured | 503 | `INTERNAL_ERROR` |
 
-Example: `curl -X POST localhost:8080/predictions/custom -H 'Content-Type: application/json' -d @shared/examples/custom-prediction-request.json`
+Example: `curl -X POST localhost:8080/api/predictions/custom -H 'Content-Type: application/json' -d @shared/examples/custom-prediction-request.json`

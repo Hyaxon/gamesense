@@ -28,3 +28,16 @@ export function mapModelAccuracy(report) {
     ]),
   )
 }
+
+/**
+ * Maps a model performance report to accuracy tiers by prediction method, the shape
+ * PredictionMethods takes. Custom prediction results name a method, not a model ID;
+ * each method has one registered model. Models without a tier are left out.
+ */
+export function mapTiersByMethod(report) {
+  return Object.fromEntries(
+    (report?.models ?? [])
+      .filter((model) => model.method && model.tier)
+      .map((model) => [model.method, model.tier]),
+  )
+}

@@ -12,12 +12,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Exposes canonical team data through /teams. Uses CanonicalDataProvider so HTTP handlers remain
- * independent of the storage implementation. Retrieval reads already loaded data and does not fetch
- * source feeds.
+ * Exposes canonical team data through /api/teams. Uses CanonicalDataProvider so HTTP handlers
+ * remain independent of the storage implementation. Retrieval reads already loaded data and does
+ * not fetch source feeds.
  */
 @RestController
-@RequestMapping("/teams")
+@RequestMapping("/api/teams")
 public class TeamsController {
 
   private final CanonicalDataProvider canonicalDataProvider;
@@ -27,7 +27,7 @@ public class TeamsController {
   }
 
   // Optional filters can be combined.
-  // example usage: GET /teams?season=2025&conference=Big Ten
+  // example usage: GET /api/teams?season=2025&conference=Big Ten
   @GetMapping
   public List<Team> getTeams(
       @RequestParam(name = "season", required = false) Integer season,
@@ -36,7 +36,7 @@ public class TeamsController {
   }
 
   // Uses canonical IDs. An unknown team returns 404.
-  // example usage: GET /teams/{teamId}
+  // example usage: GET /api/teams/{teamId}
   @GetMapping("/{teamId}")
   public ResponseEntity<Team> getTeam(@PathVariable String teamId) {
     return ResponseEntity.of(canonicalDataProvider.findTeam(teamId));

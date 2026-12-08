@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { mapModelAccuracy } from '../../src/utils/modelAccuracy'
+import {
+  mapModelAccuracy,
+  mapTiersByMethod,
+} from '../../src/utils/modelAccuracy'
 import { PERFORMANCE } from '../fixtures/games'
 
 describe('mapModelAccuracy', () => {
@@ -29,5 +32,20 @@ describe('mapModelAccuracy', () => {
   it('has no entries without a report', () => {
     expect(mapModelAccuracy(undefined)).toEqual({})
     expect(mapModelAccuracy({ ...PERFORMANCE, models: [] })).toEqual({})
+  })
+})
+
+describe('mapTiersByMethod', () => {
+  it('maps each tiered model to its method and skips untiered ones', () => {
+    expect(
+      mapTiersByMethod({
+        models: [
+          { modelId: 'elo-v1', method: 'ELO', tier: 'HIGH' },
+          { modelId: 'glicko2', method: 'GLICKO2', tier: null },
+          { modelId: 'coin-flip-v1', method: 'RANDOM', tier: 'LOW' },
+        ],
+      }),
+    ).toEqual({ ELO: 'HIGH', RANDOM: 'LOW' })
+    expect(mapTiersByMethod(undefined)).toEqual({})
   })
 })

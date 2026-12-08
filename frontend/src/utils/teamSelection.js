@@ -23,6 +23,13 @@ export function getTeamDisplayName(team) {
   return team?.shortName || team?.name || ''
 }
 
+/** A sorted copy of the teams by display name, so cached API responses keep their order. */
+export function sortTeamsByName(teams) {
+  return [...(teams ?? [])].sort((a, b) =>
+    getTeamDisplayName(a).localeCompare(getTeamDisplayName(b)),
+  )
+}
+
 /** Up to two letters for the placeholder logo. */
 export function getTeamInitials(team) {
   const words = getTeamDisplayName(team).trim().split(/\s+/).filter(Boolean)
