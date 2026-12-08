@@ -1,6 +1,11 @@
 # Build from the repository root: docker build -f backend/Dockerfile .
 # The root is needed because the Maven build packages ../data/historical.
 FROM eclipse-temurin:17-jdk AS build
+# Without unzip, the Maven wrapper downloads the .tar.gz but checks it against the .zip
+# checksum in maven-wrapper.properties, so the build fails validation.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY backend/ backend/
 COPY data/ data/

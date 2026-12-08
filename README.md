@@ -141,7 +141,10 @@ forwards `/api` requests to the backend, so no Vite dev server is needed. The
 backend reaches Python at `http://prediction:8000`. The first build downloads
 dependencies and can take several minutes. `docker compose down` stops the stack.
 
-The backend fetches the live game feed at startup, so it needs internet access.
+The backend fetches the live game feed at startup. If the feed is unavailable, it
+logs a warning and starts with the packaged 2025 data instead. Python keeps published
+data in memory, so if the `prediction` container restarts, restart `backend` too
+(`docker compose restart backend`) so it publishes again.
 Each container has a health check; `docker compose ps` shows their status. Only
 the frontend port is published.
 
