@@ -37,10 +37,16 @@ function pick(winnerTeamId, confidence, homeTeam, awayTeam) {
 /**
  * Maps a GameResponse `predictions` object for display. Models keep the API
  * order. The consensus is present only when the API returns an aggregate.
+ * `replay` marks predictions made by the season replay rather than before kickoff.
  */
 export function mapPredictions(predictions, homeTeam, awayTeam) {
   if (!predictions) {
-    return { state: PredictionState.NONE, models: [], consensus: null }
+    return {
+      state: PredictionState.NONE,
+      models: [],
+      consensus: null,
+      replay: null,
+    }
   }
   const models = (predictions.models ?? []).map((model) => {
     const details = METHOD_DETAILS[model.prediction.method] ?? FALLBACK_DETAILS
@@ -61,6 +67,9 @@ export function mapPredictions(predictions, homeTeam, awayTeam) {
   return {
     state: predictions.state,
     models,
+    // Present when the season replay made the prediction after the game, from
+    // earlier weeks' results only (#138).
+    replay: predictions.replay ? { week: predictions.replay.asOfWeek } : null,
     consensus: aggregate
       ? pick(
           aggregate.predictedWinnerTeamId,
@@ -103,14 +112,18 @@ export function consensusOutcome(game) {
   return correct ? 'CORRECT' : 'MISSED'
 }
 
-/** Summary card figures; consensus figures are null until an aggregate exists. */
+/**
+ * Summary card figures, counted only from games with a stored consensus.
+ * Accuracy is null until a consensus pick can be scored; ties are not scored.
+ */
 export function summarizeConsensus(games) {
-  const scored = games.filter((game) => consensusOutcome(game) !== null)
+  const reviewed = games.filter((game) => game.predictions.consensus)
+  const scored = reviewed.filter((game) => consensusOutcome(game) !== null)
   const correct = scored.filter(
     (game) => consensusOutcome(game) === 'CORRECT',
   ).length
   return {
-    reviewed: games.length,
+    reviewed: reviewed.length,
     scored: scored.length,
     correct,
     accuracy: scored.length > 0 ? correct / scored.length : null,

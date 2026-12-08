@@ -232,8 +232,66 @@ class PredictionOrchestrationConfigurationTest {
                           null,
                           null,
                           1000,
-                          PredictionMethod.RANDOM));
+                          PredictionMethod.RANDOM),
+                      new ModelSelection(
+                          "xgboost-v1",
+                          ExecutionKind.DETERMINISTIC,
+                          null,
+                          null,
+                          null,
+                          PredictionMethod.MACHINE_LEARNING));
+              assertThat(
+                      context
+                          .getBean(PredictionOrchestrationConfiguration.Properties.class)
+                          .weightsByModelId())
+                  .containsExactlyInAnyOrderEntriesOf(
+                      Map.of(
+                          "elo-v1", 1.0,
+                          "glicko2", 1.0,
+                          "bradley-terry-v1", 1.0,
+                          "monte-carlo-v1", 1.0,
+                          "xgboost-v1", 0.5));
+              assertThat(context).hasSingleBean(PredictionAggregator.class);
             });
+  }
+
+  @Test
+  void bindsConsensusWeightsAndLeavesUnweightedModelsOut() {
+    configured()
+        .withPropertyValues(
+            "prediction.orchestration.models[0].weight=0.5",
+            "prediction.orchestration.models[1].model-id=elo-v1",
+            "prediction.orchestration.models[1].execution-kind=DETERMINISTIC",
+            "prediction.orchestration.models[1].weight=2")
+        .run(
+            context -> {
+              assertThat(context).hasNotFailed().hasSingleBean(PredictionAggregator.class);
+              assertThat(
+                      context
+                          .getBean(PredictionOrchestrationConfiguration.Properties.class)
+                          .weightsByModelId())
+                  .containsExactlyInAnyOrderEntriesOf(Map.of("coin-flip-v1", 0.5, "elo-v1", 2.0));
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-1", "NaN", "Infinity"})
+  void rejectsInvalidConsensusWeights(String weight) {
+    configured()
+        .withPropertyValues("prediction.orchestration.models[0].weight=" + weight)
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  void rejectsConflictingWeightsForOneModel() {
+    configured()
+        .withPropertyValues(
+            "prediction.orchestration.models[0].weight=1",
+            "prediction.orchestration.models[1].model-id=coin-flip-v1",
+            "prediction.orchestration.models[1].execution-kind=SIMULATION",
+            "prediction.orchestration.models[1].trials=10",
+            "prediction.orchestration.models[1].weight=2")
+        .run(context -> assertThat(context).hasFailed());
   }
 
   private static final class UnusedDataProvider implements PredictionDataProvider {

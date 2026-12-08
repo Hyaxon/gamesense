@@ -50,21 +50,37 @@ public final class PredictionOrchestrator {
     validator.validateGameId(gameId);
     Game game = dataProvider.findGame(gameId).orElse(null);
     validator.validateGame(gameId, game);
-    Matchup matchup =
-        new Matchup(game.homeTeamId(), game.awayTeamId(), game.season(), game.isNeutralSite());
-    return predict(gameId, matchup, selections);
+    return predict(gameId, matchupOf(game), selections, null);
+  }
+
+  /**
+   * Predicts an existing game against a given snapshot of its season, instead of the season's
+   * selected one, using the given selections. The season replay uses this to predict a played game
+   * from an as-of snapshot that holds only earlier results.
+   */
+  public PredictionOrchestrationResult predictGame(
+      String gameId, PredictionSnapshot snapshot, List<ModelSelection> requestedSelections) {
+    checkInterruption();
+    validator.validateGameId(gameId);
+    Game game = dataProvider.findGame(gameId).orElse(null);
+    validator.validateGame(gameId, game);
+    validator.validateSelections(requestedSelections);
+    Matchup matchup = matchupOf(game);
+    // Checked here because a null snapshot would otherwise mean the season's selected one.
+    validator.validateSnapshot(matchup, snapshot);
+    return predict(gameId, matchup, List.copyOf(requestedSelections), snapshot);
   }
 
   /** Predicts a custom matchup without looking up or creating a scheduled game. */
   public PredictionOrchestrationResult predictMatchup(Matchup matchup) {
-    return predict(null, matchup, selections);
+    return predict(null, matchup, selections, null);
   }
 
   /** Predicts a custom matchup using request-specific selections instead of the configured ones. */
   public PredictionOrchestrationResult predictMatchup(
       Matchup matchup, List<ModelSelection> requestedSelections) {
     validator.validateSelections(requestedSelections);
-    return predict(null, matchup, List.copyOf(requestedSelections));
+    return predict(null, matchup, List.copyOf(requestedSelections), null);
   }
 
   /** Configured selections, used to resolve request methods to concrete models. */
@@ -72,12 +88,23 @@ public final class PredictionOrchestrator {
     return selections;
   }
 
+  private static Matchup matchupOf(Game game) {
+    return new Matchup(game.homeTeamId(), game.awayTeamId(), game.season(), game.isNeutralSite());
+  }
+
+  // A null requested snapshot means the season's selected snapshot.
   private PredictionOrchestrationResult predict(
-      String gameId, Matchup matchup, List<ModelSelection> selections) {
+      String gameId,
+      Matchup matchup,
+      List<ModelSelection> selections,
+      PredictionSnapshot requestedSnapshot) {
     checkInterruption();
     validator.validateSelections(selections);
     validator.validateMatchup(matchup);
-    PredictionSnapshot snapshot = dataProvider.findSnapshot(matchup.season()).orElse(null);
+    PredictionSnapshot snapshot =
+        requestedSnapshot != null
+            ? requestedSnapshot
+            : dataProvider.findSnapshot(matchup.season()).orElse(null);
     validator.validateSnapshot(matchup, snapshot);
     Team home = dataProvider.findTeam(snapshot, matchup.homeTeamId()).orElse(null);
     Team away = dataProvider.findTeam(snapshot, matchup.awayTeamId()).orElse(null);

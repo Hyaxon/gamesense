@@ -58,9 +58,12 @@ it('shows consensus outcomes and summary figures once aggregates exist', () => {
       awayScore: 28,
       predictions: { ...AVAILABLE, aggregate: AGGREGATE },
     }),
+    final({ id: 'no-consensus', predictions: AVAILABLE }),
   ])
   expect(html).toContain('Correct</span>')
   expect(html).toContain('Missed</span>')
+  // The game without a consensus is listed but left out of every summary figure.
+  expect(html).toContain('<p class="summary-value">2</p>')
   expect(html).toContain('1 of 2')
   expect(html).toContain('50.0%')
 })
@@ -79,4 +82,41 @@ it('shows an empty state when no completed game has a stored prediction', () => 
   expect(html).toContain(
     'No completed games have a stored pregame prediction yet.',
   )
+})
+
+it('marks replayed picks and explains them', () => {
+  const html = render([
+    final({
+      id: 'replayed',
+      predictions: {
+        ...AVAILABLE,
+        aggregate: AGGREGATE,
+        replay: { asOfWeek: 4, asOf: '2026-09-15T00:00:00Z' },
+      },
+    }),
+    final({
+      id: 'pregame',
+      predictions: { ...AVAILABLE, aggregate: AGGREGATE },
+    }),
+  ])
+  expect(html.match(/Win probability · Replayed/g)).toHaveLength(1)
+  expect(html).toContain('using only results from before week 4')
+  expect(html).toContain(
+    'Replayed picks were made after the game, using only results from earlier weeks.',
+  )
+})
+
+it('shows games the replay has not reached as pending', () => {
+  const html = render([
+    final({
+      id: 'pending',
+      predictions: {
+        state: 'PENDING',
+        models: [],
+        replay: { asOfWeek: 4, asOf: '2026-09-15T00:00:00Z' },
+      },
+    }),
+  ])
+  expect(html).toContain('<td class="muted">Prediction pending</td>')
+  expect(html).not.toContain('<td class="muted">Consensus unavailable</td>')
 })

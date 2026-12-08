@@ -1,11 +1,16 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import ConsensusPrediction from '../components/ConsensusPrediction'
 import PredictionMethods from '../components/PredictionMethods'
 import TeamSelect from '../components/TeamSelect'
 import VenueToggle from '../components/VenueToggle'
 import {
   MOCK_AGGREGATE,
+  MOCK_AGGREGATE_B_FAVORED,
+  MOCK_MATCHUP,
   MOCK_PREDICTIONS,
   MOCK_TEAM_A,
+  MOCK_TEAM_B,
   MOCK_TIERS,
 } from '../mock/predictionMethodsMock'
 import { MOCK_TEAMS } from '../mock/teamsMock'
@@ -14,25 +19,19 @@ import {
   VENUE_HOME,
   buildMatchupRequest,
   getSeasonOptions,
-  getVenueLabel,
   getVenueOptions,
 } from '../utils/matchupRequest'
-import {
-  findTeamById,
-  getTeamDisplayName,
-  isSameTeam,
-} from '../utils/teamSelection'
+import { findTeamById, isSameTeam } from '../utils/teamSelection'
 import './PredictorPage.css'
+
+const STATES = ['ready', 'loading', 'error', 'empty']
 
 export default function PredictorPage() {
   const [awayTeamId, setAwayTeamId] = useState('')
   const [homeTeamId, setHomeTeamId] = useState('')
   const [season, setSeason] = useState(getCurrentSeason)
   const [venue, setVenue] = useState(VENUE_HOME)
-  // Snapshot taken when Generate is clicked, so editing the form does not change the results header.
-  const [generated, setGenerated] = useState(null)
 
-  const awayTeam = findTeamById(MOCK_TEAMS, awayTeamId)
   const homeTeam = findTeamById(MOCK_TEAMS, homeTeamId)
 
   // The dropdowns already disable the other side's team; these guards keep state valid regardless.
@@ -53,12 +52,25 @@ export default function PredictorPage() {
 
   const handleGenerate = () => {
     if (!matchupRequest) return
-    // TODO(#69): send matchupRequest to the Custom Predictions API here.
-    setGenerated({
-      request: matchupRequest,
-      summary: `${getTeamDisplayName(awayTeam)} vs ${getTeamDisplayName(homeTeam)} · ${season} season · ${getVenueLabel(venue, homeTeam)}`,
-    })
+    // TODO(#69): send matchupRequest to the Custom Predictions API and show the results.
   }
+
+  // Until Generate (#30) and the API (#69) are connected, the results
+  // show an empty state. Add ?mock to see mock data, &state=loading|error|empty to see the
+  // other states, and &favored=b to make Team B the favorite.
+  const [params] = useSearchParams()
+  const useMock = params.has('mock')
+  const requestedState = params.get('state')
+  const status =
+    useMock && STATES.includes(requestedState)
+      ? requestedState
+      : useMock
+        ? 'ready'
+        : 'empty'
+  const teamA = useMock ? MOCK_TEAM_A : undefined
+  const teamB = useMock ? MOCK_TEAM_B : undefined
+  const aggregate =
+    params.get('favored') === 'b' ? MOCK_AGGREGATE_B_FAVORED : MOCK_AGGREGATE
 
   return (
     <div className="predictor-page">
@@ -144,36 +156,25 @@ export default function PredictorPage() {
           className="predictor-region results-region"
           aria-labelledby="results-title"
         >
-          <div className="predictor-section-heading">
-            <div>
-              <h2 id="results-title">2. Your Prediction</h2>
-              <p className="region-description">
-                {generated
-                  ? generated.summary
-                  : '[A] vs [B] · [Year] season · [Venue]'}
-              </p>
-            </div>
-          </div>
-          <div className="prediction-empty-state">
-            <div className="prediction-empty-icon" aria-hidden="true">
-              ↗
-            </div>
-            <h3>Your prediction will appear here</h3>
-            <p>Choose a matchup and configure your models to get started.</p>
-            {/* INSERT CODE HERE LATER */}
-          </div>
+          <ConsensusPrediction
+            teamA={teamA}
+            teamB={teamB}
+            matchup={MOCK_MATCHUP}
+            aggregate={aggregate}
+            modelCount={MOCK_PREDICTIONS.length}
+            status={status}
+          />
         </section>
 
         <section
           className="predictor-region models-region"
           aria-labelledby="methods-title"
         >
-          {/* Mock data until the page is connected to the Predictions API (#69) */}
           <PredictionMethods
-            teamA={MOCK_TEAM_A}
-            status="ready"
+            teamA={teamA}
+            status={status}
             predictions={MOCK_PREDICTIONS}
-            aggregate={MOCK_AGGREGATE}
+            aggregate={aggregate}
             tiers={MOCK_TIERS}
           />
         </section>
