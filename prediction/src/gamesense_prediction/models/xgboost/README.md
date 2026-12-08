@@ -29,8 +29,9 @@ the local demo, and `XGBoostModel(classifier)` still accepts an existing classif
 Training uses the supplied snapshot; the model package does not fetch sports data.
 
 Paths must come from trusted setup configuration. Callers choose the artifact
-location and provide an existing parent directory. The service loads an artifact at
-startup from `PREDICTION_XGBOOST_MODEL_PATH` (see
+location and provide an existing parent directory. The service loads the packaged
+`resources/xgboost-v1.json` (trained on the 2025 season) at startup, or the artifact
+named by `PREDICTION_XGBOOST_MODEL_PATH` (see
 [Registered models](../../../../README.md#registered-models)). Automatic storage
 management and artifact metadata/version selection remain future work.
 

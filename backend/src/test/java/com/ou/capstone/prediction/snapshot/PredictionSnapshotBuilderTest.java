@@ -138,4 +138,80 @@ class PredictionSnapshotBuilderTest {
         .isEqualTo("2026-09-01T20:00:00Z");
     assertThat(payload.path("games").get(0).path("status").asText()).isEqualTo("FINAL");
   }
+
+  private static Game played(String id, String day, GameStatus status, Integer home, Integer away) {
+    String winner = home == null || away == null ? null : home > away ? HOME : AWAY;
+    return new Game(
+        id,
+        null,
+        2026,
+        null,
+        HOME,
+        AWAY,
+        null,
+        false,
+        Instant.parse(day + "T12:00:00Z"),
+        status,
+        home,
+        away,
+        status == GameStatus.FINAL ? winner : null);
+  }
+
+  @Test
+  void asOfSnapshotKeepsOnlyResultsBeforeTheCutoff() {
+    InMemoryCanonicalDataStore later =
+        new InMemoryCanonicalDataStore(
+            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+    Game before =
+        played("a3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a", "2026-09-05", GameStatus.FINAL, 21, 7);
+    Game cancelled =
+        played(
+            "d3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a", "2026-09-06", GameStatus.CANCELLED, null, null);
+    Game atCutoff =
+        played("e3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a", "2026-09-08", GameStatus.FINAL, 3, 10);
+    Game after =
+        played("f3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a", "2026-09-12", GameStatus.FINAL, 14, 7);
+    later.load(List.of(team(HOME), team(AWAY)), List.of(before, cancelled, atCutoff, after));
+    // Week boundaries are Tuesdays at midnight UTC; 2026-09-08 is a Tuesday.
+    Instant cutoff = Instant.parse("2026-09-08T00:00:00Z");
+
+    var request =
+        new PredictionSnapshotBuilder(later).buildAsOf(2026, cutoff, "season 2026 week 3");
+
+    assertThat(request.games()).hasSize(4);
+    assertThat(request.games().get(0)).isEqualTo(before);
+    assertThat(request.games().get(1)).isEqualTo(cancelled);
+    for (Game hidden : request.games().subList(2, 4)) {
+      assertThat(hidden.status()).isEqualTo(GameStatus.SCHEDULED);
+      assertThat(hidden.homeScore()).isNull();
+      assertThat(hidden.awayScore()).isNull();
+      assertThat(hidden.winnerTeamId()).isNull();
+    }
+    assertThat(request.teams()).extracting(Team::id).containsExactly(HOME, AWAY);
+    assertThat(request.provenance())
+        .containsEntry("source", "backend-canonical-data-store")
+        .containsEntry("asOf", "2026-09-08T00:00:00Z")
+        .containsEntry("replay", "season 2026 week 3");
+  }
+
+  @Test
+  void laterResultsDoNotChangeAnEarlierAsOfSnapshot() {
+    InMemoryCanonicalDataStore later =
+        new InMemoryCanonicalDataStore(
+            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+    Game before =
+        played("a3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a", "2026-09-05", GameStatus.FINAL, 21, 7);
+    String afterId = "f3b6c2a0-6e2a-4c1e-9d3a-1f2e3d4c5b6a";
+    later.load(
+        List.of(team(HOME), team(AWAY)),
+        List.of(before, played(afterId, "2026-09-12", GameStatus.FINAL, 14, 7)));
+    PredictionSnapshotBuilder asOfBuilder = new PredictionSnapshotBuilder(later);
+    Instant cutoff = Instant.parse("2026-09-08T00:00:00Z");
+    var original = asOfBuilder.buildAsOf(2026, cutoff, "week 2");
+
+    // The later game's result flips.
+    later.load(List.of(), List.of(played(afterId, "2026-09-12", GameStatus.FINAL, 7, 14)));
+
+    assertThat(asOfBuilder.buildAsOf(2026, cutoff, "week 2")).isEqualTo(original);
+  }
 }

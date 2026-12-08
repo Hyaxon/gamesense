@@ -1,12 +1,14 @@
 """Builds the model registry the prediction service starts with.
 
 Every model that needs no setup is always registered. XGBoost needs a trained
-artifact, so it is registered only when a path is configured and the artifact
-loads. A missing or invalid artifact skips XGBoost alone and logs why; the
-service still starts with every other model.
+artifact, so it is registered only when its artifact loads. The service uses the
+packaged artifact unless PREDICTION_XGBOOST_MODEL_PATH names another one; an
+empty value turns XGBoost off. A missing or invalid artifact skips XGBoost alone
+and logs why; the service still starts with every other model.
 """
 
 import logging
+from collections.abc import Mapping
 from pathlib import Path
 
 from .contracts import PredictionMethod
@@ -21,6 +23,9 @@ from .registry import ModelRegistration, ModelRegistry
 logger = logging.getLogger(__name__)
 
 XGBOOST_MODEL_PATH_ENV = "PREDICTION_XGBOOST_MODEL_PATH"
+# Trained offline on the full 2025 season (data/historical/Schedule-2025.json);
+# see the XGBoost README to rebuild it.
+DEFAULT_XGBOOST_MODEL_PATH = Path(__file__).parent / "resources" / "xgboost-v1.json"
 
 # Each method has one model, so that model is the method's default.
 DEFAULT_MODELS = {
@@ -31,6 +36,11 @@ DEFAULT_MODELS = {
     PredictionMethod.RANDOM: "coin-flip-v1",
 }
 XGBOOST_MODEL_ID = "xgboost-v1"
+
+
+def xgboost_model_path(environ: Mapping[str, str]) -> str | Path:
+    """The configured artifact path, or the packaged one when none is configured."""
+    return environ.get(XGBOOST_MODEL_PATH_ENV, DEFAULT_XGBOOST_MODEL_PATH)
 
 
 def build_registry(xgboost_model_path: str | Path | None = None) -> ModelRegistry:
@@ -57,8 +67,8 @@ def build_registry(xgboost_model_path: str | Path | None = None) -> ModelRegistr
 def _load_xgboost(model_path: str | Path | None) -> XGBoostModel | None:
     if not model_path:
         logger.warning(
-            "XGBoost not registered: %s is not set. "
-            "Train an artifact with src/scripts/train_xgboost.py and set the path.",
+            "XGBoost not registered: no artifact path is configured. "
+            "Unset %s to use the packaged artifact, or set it to a trained artifact.",
             XGBOOST_MODEL_PATH_ENV,
         )
         return None

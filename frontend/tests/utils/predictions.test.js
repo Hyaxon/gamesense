@@ -19,7 +19,24 @@ describe('mapPredictions', () => {
       state: 'NONE',
       models: [],
       consensus: null,
+      replay: null,
     })
+  })
+
+  it('marks replayed predictions with their week', () => {
+    const replayed = mapGameToCard(
+      gameResponse({
+        predictions: {
+          ...AVAILABLE,
+          replay: { asOfWeek: 4, asOf: '2026-09-15T00:00:00Z' },
+        },
+      }),
+    ).predictions
+    expect(replayed.replay).toEqual({ week: 4 })
+    expect(
+      mapGameToCard(gameResponse({ predictions: AVAILABLE })).predictions
+        .replay,
+    ).toBeNull()
   })
 
   it('maps every returned model in API order with its picked team', () => {
@@ -103,7 +120,7 @@ describe('Game History summaries', () => {
       null,
     ])
     expect(summarizeConsensus(games)).toEqual({
-      reviewed: 4,
+      reviewed: 2,
       scored: 2,
       correct: 1,
       accuracy: 0.5,
@@ -114,8 +131,24 @@ describe('Game History summaries', () => {
     const summary = summarizeConsensus([
       final({ winnerTeamId: 'home', predictions: AVAILABLE }),
     ])
+    expect(summary.reviewed).toBe(0)
     expect(summary.scored).toBe(0)
     expect(summary.accuracy).toBeNull()
+  })
+
+  it('reviews a tied game with a consensus without scoring it', () => {
+    const summary = summarizeConsensus([
+      final({
+        winnerTeamId: undefined,
+        predictions: { ...AVAILABLE, aggregate: AGGREGATE },
+      }),
+    ])
+    expect(summary).toEqual({
+      reviewed: 1,
+      scored: 0,
+      correct: 0,
+      accuracy: null,
+    })
   })
 
   it('counts each model only on completed games it predicted', () => {

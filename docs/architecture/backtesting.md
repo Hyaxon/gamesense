@@ -2,6 +2,8 @@
 
 The backtesting framework replays completed games through the prediction models and records how often each model picked the real winner. Its main job is to guarantee that a model never sees the result it is being scored on.
 
+The backtester is an offline tool for comparing models. The predictions shown on Game History come from the backend's [season replay](season-replay.md), which applies the same no-future-data rule one week at a time.
+
 The code is in `prediction/src/gamesense_prediction/backtesting/`. It runs on the Python prediction service and reuses the normal `PredictionRunner`, so a backtest exercises the same validation, registry, and models as a live request.
 
 ## How a backtest works
