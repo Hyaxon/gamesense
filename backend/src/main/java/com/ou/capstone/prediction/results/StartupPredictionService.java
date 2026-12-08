@@ -4,6 +4,7 @@ import com.ou.capstone.data.CanonicalDataProvider;
 import com.ou.capstone.domain.Game;
 import com.ou.capstone.domain.GameStatus;
 import com.ou.capstone.prediction.client.PredictionTransportException;
+import com.ou.capstone.prediction.orchestration.PredictionAggregator;
 import com.ou.capstone.prediction.orchestration.PredictionOrchestrator;
 import java.util.List;
 import java.util.Optional;
@@ -22,14 +23,16 @@ import org.springframework.stereotype.Component;
  * Predicts every scheduled game in a season once, in the background, after startup ingestion.
  *
  * <p>Games are marked PENDING before the job starts, so the Games API can show progress. Each game
- * is then stored as AVAILABLE or UNAVAILABLE. Runs on one background thread so startup and game
- * retrieval never wait on the prediction service. Nothing runs when startup predictions or
- * orchestration are disabled, and those games carry no predictions.
+ * is then stored as AVAILABLE or UNAVAILABLE, with the weighted consensus of its successful models
+ * when one can be calculated. Runs on one background thread so startup and game retrieval never
+ * wait on the prediction service. Nothing runs when startup predictions or orchestration are
+ * disabled, and those games carry no predictions.
  */
 @Component
 public class StartupPredictionService implements DisposableBean {
   private static final Logger LOGGER = LoggerFactory.getLogger(StartupPredictionService.class);
   private final ObjectProvider<PredictionOrchestrator> orchestrator;
+  private final ObjectProvider<PredictionAggregator> aggregator;
   private final CanonicalDataProvider dataProvider;
   private final PredictionResultStore results;
   private final boolean enabled;
@@ -38,11 +41,13 @@ public class StartupPredictionService implements DisposableBean {
   @Autowired
   public StartupPredictionService(
       ObjectProvider<PredictionOrchestrator> orchestrator,
+      ObjectProvider<PredictionAggregator> aggregator,
       CanonicalDataProvider dataProvider,
       PredictionResultStore results,
       @Value("${prediction.startup.enabled:true}") boolean enabled) {
     this(
         orchestrator,
+        aggregator,
         dataProvider,
         results,
         enabled,
@@ -57,11 +62,13 @@ public class StartupPredictionService implements DisposableBean {
 
   StartupPredictionService(
       ObjectProvider<PredictionOrchestrator> orchestrator,
+      ObjectProvider<PredictionAggregator> aggregator,
       CanonicalDataProvider dataProvider,
       PredictionResultStore results,
       boolean enabled,
       ExecutorService executor) {
     this.orchestrator = orchestrator;
+    this.aggregator = aggregator;
     this.dataProvider = dataProvider;
     this.results = results;
     this.enabled = enabled;
@@ -86,15 +93,20 @@ public class StartupPredictionService implements DisposableBean {
             .map(Game::id)
             .toList();
     gameIds.forEach(gameId -> results.save(gameId, GamePredictions.pending()));
-    return Optional.of(executor.submit(() -> predictGames(predictor, season, gameIds)));
+    PredictionAggregator consensus = aggregator.getIfAvailable();
+    return Optional.of(executor.submit(() -> predictGames(predictor, consensus, season, gameIds)));
   }
 
-  private void predictGames(PredictionOrchestrator predictor, int season, List<String> gameIds) {
+  private void predictGames(
+      PredictionOrchestrator predictor,
+      PredictionAggregator consensus,
+      int season,
+      List<String> gameIds) {
     int available = 0;
     for (String gameId : gameIds) {
       GamePredictions predictions;
       try {
-        predictions = GamePredictions.from(predictor.predictGame(gameId));
+        predictions = GamePredictions.from(predictor.predictGame(gameId), consensus);
       } catch (PredictionTransportException error) {
         if (error.reason() == PredictionTransportException.Reason.INTERRUPTED) {
           // Shutdown: leave the remaining games pending rather than reporting them as failed.

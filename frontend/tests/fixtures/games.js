@@ -64,3 +64,40 @@ export function gameResponse(overrides = {}) {
     ...overrides,
   }
 }
+
+// A model performance report shaped like GET /api/models/performance.
+export const PERFORMANCE = {
+  season: 2026,
+  metric: 'WINNER_ACCURACY',
+  periodStart: '2026-08-29T12:00:00Z',
+  periodEnd: '2026-11-28T12:00:00Z',
+  thresholds: { high: 0.65, medium: 0.58, minGames: 50 },
+  models: [
+    {
+      modelId: 'elo-v1',
+      displayName: 'Elo',
+      method: 'ELO',
+      gamesEvaluated: 1395,
+      correct: 933,
+      accuracy: 0.669,
+      tier: 'HIGH',
+    },
+    {
+      modelId: 'coin-flip-v1',
+      displayName: 'Fair coin flip',
+      method: 'RANDOM',
+      gamesEvaluated: 1395,
+      correct: 719,
+      accuracy: 0.515,
+      tier: 'LOW',
+    },
+    {
+      modelId: 'new-model',
+      displayName: 'New model',
+      method: 'HOME_GROWN',
+      gamesEvaluated: 3,
+      correct: 2,
+      accuracy: 0.667,
+    },
+  ],
+}

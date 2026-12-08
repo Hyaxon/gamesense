@@ -18,7 +18,13 @@ from gamesense_prediction.execution_helpers import new_identifier
 from gamesense_prediction.execution_validation import SchemaCatalog
 from gamesense_prediction.models.xgboost import XGBoostModel
 from gamesense_prediction.runner import PredictionRunner
-from gamesense_prediction.service_registry import DEFAULT_MODELS, build_registry
+from gamesense_prediction.service_registry import (
+    DEFAULT_MODELS,
+    DEFAULT_XGBOOST_MODEL_PATH,
+    XGBOOST_MODEL_PATH_ENV,
+    build_registry,
+    xgboost_model_path,
+)
 from gamesense_prediction.snapshots import FileSnapshotProvider
 
 from .conftest import AWAY, HOME
@@ -107,7 +113,8 @@ def test_xgboost_registers_from_artifact_and_executes_over_http(
 @pytest.mark.parametrize(
     "artifact,reason",
     [
-        (None, "is not set"),
+        (None, "no artifact path"),
+        ("", "no artifact path"),
         ("missing.json", "not found"),
         (FIXTURES / "season-2025.json", "could not be loaded"),
     ],
@@ -147,7 +154,7 @@ def test_backend_model_selections_are_registered():
 
     assert selections
     assert sorted(selections) == list(range(len(selections)))
-    registry = build_registry(None)
+    registry = build_registry(DEFAULT_XGBOOST_MODEL_PATH)
     model_ids = [selection["model-id"] for selection in selections.values()]
     assert len(model_ids) == len(set(model_ids))
     for selection in selections.values():
@@ -162,7 +169,32 @@ def test_backend_model_selections_are_registered():
             assert "trials" not in selection
 
 
-def test_unregistered_xgboost_returns_not_found_over_http(http_client):
+def test_service_uses_packaged_xgboost_unless_configured():
+    assert xgboost_model_path({}) == DEFAULT_XGBOOST_MODEL_PATH
+    assert xgboost_model_path({XGBOOST_MODEL_PATH_ENV: "/tmp/other.json"}) == (
+        "/tmp/other.json"
+    )
+    assert xgboost_model_path({XGBOOST_MODEL_PATH_ENV: ""}) == ""
+
+
+def test_packaged_xgboost_loads_without_training():
+    with patch.object(
+        XGBClassifier, "fit", side_effect=AssertionError("Startup trained")
+    ):
+        registry = build_registry(DEFAULT_XGBOOST_MODEL_PATH)
+    assert registry.resolve_method(PredictionMethod.MACHINE_LEARNING) == "xgboost-v1"
+
+
+def test_packaged_xgboost_executes_over_http_by_default(http_client):
+    payload = execution_payload("xgboost-v1", "DETERMINISTIC", {})
+    assert_success(http_client.post("/model-executions", json=payload), payload)
+
+
+def test_unregistered_xgboost_returns_not_found_over_http(http_client, monkeypatch):
+    from gamesense_prediction import main
+
+    registry = build_registry("")
+    monkeypatch.setattr(main, "runner", PredictionRunner(registry, main.snapshots))
     payload = execution_payload("xgboost-v1", "DETERMINISTIC", {})
     response = http_client.post("/model-executions", json=payload)
 

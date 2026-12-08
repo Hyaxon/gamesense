@@ -2,10 +2,19 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import GameBreakdown from '../../src/components/GameBreakdown'
 import { mapGameToCard } from '../../src/utils/mapGameToCard'
-import { AGGREGATE, AVAILABLE, gameResponse } from '../fixtures/games'
+import { mapModelAccuracy } from '../../src/utils/modelAccuracy'
+import {
+  AGGREGATE,
+  AVAILABLE,
+  PERFORMANCE,
+  gameResponse,
+  modelResult,
+} from '../fixtures/games'
 
-const render = (game) =>
-  renderToStaticMarkup(<GameBreakdown game={mapGameToCard(game)} />)
+const render = (game, accuracy) =>
+  renderToStaticMarkup(
+    <GameBreakdown game={mapGameToCard(game)} accuracy={accuracy} />,
+  )
 
 it('lists every returned model with its win chance and no accuracy badge', () => {
   const html = render(gameResponse({ predictions: AVAILABLE }))
@@ -54,4 +63,38 @@ it('prompts for a selection when no game is selected', () => {
   expect(renderToStaticMarkup(<GameBreakdown game={undefined} />)).toContain(
     'Select a matchup',
   )
+})
+
+it('shows evaluated accuracy badges and none for models without evaluation', () => {
+  const html = render(
+    gameResponse({ predictions: AVAILABLE }),
+    mapModelAccuracy(PERFORMANCE),
+  )
+  // Elo was evaluated; Glicko-2 is not in the report.
+  expect(html.match(/class="tier-badge/g)).toHaveLength(1)
+  expect(html).toContain('tier-badge tier-high')
+  expect(html).toMatch(/>High<span class="visually-hidden"> model accuracy/)
+  expect(html).toContain(
+    'Picked the winner in 67% of 1395 completed 2026 games',
+  )
+})
+
+it('keeps the same badge whatever the prediction confidence', () => {
+  const accuracy = mapModelAccuracy(PERFORMANCE)
+  const badges = [0.51, 0.71, 0.95].map((confidence) =>
+    render(
+      gameResponse({
+        predictions: {
+          state: 'AVAILABLE',
+          models: [modelResult('elo-v1', 'Elo', 'ELO', 'home', confidence)],
+        },
+      }),
+      accuracy,
+    ).match(/class="tier-badge[^"]*"/g),
+  )
+  expect(badges).toEqual([
+    ['class="tier-badge tier-high"'],
+    ['class="tier-badge tier-high"'],
+    ['class="tier-badge tier-high"'],
+  ])
 })

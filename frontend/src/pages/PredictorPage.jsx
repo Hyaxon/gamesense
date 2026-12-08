@@ -1,185 +1,92 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import ConsensusPrediction from '../components/ConsensusPrediction'
+import GenerateButton from '../components/GenerateButton'
 import PredictionMethods from '../components/PredictionMethods'
+import TeamSelect from '../components/TeamSelect'
+import VenueToggle from '../components/VenueToggle'
 import {
   MOCK_AGGREGATE,
+  MOCK_AGGREGATE_B_FAVORED,
+  MOCK_MATCHUP,
   MOCK_PREDICTIONS,
   MOCK_TEAM_A,
+  MOCK_TEAM_B,
   MOCK_TIERS,
 } from '../mock/predictionMethodsMock'
+import { MOCK_TEAMS } from '../mock/teamsMock'
+import { getCurrentSeason } from '../utils/currentSeason'
 import {
-  calculateSeasonStats,
-  getAvailableSeasons,
-  getTeamHomeStates,
-  getTeams,
-  predictMatchup,
-} from '../utils/teamStats'
+  VENUE_NEUTRAL,
+  buildMatchupRequest,
+  getSeasonOptions,
+  getVenueOptions,
+} from '../utils/matchupRequest'
+import { findTeamById, isSameTeam } from '../utils/teamSelection'
 import './PredictorPage.css'
 
-function formatPercentage(value) {
-  return `${Math.round(value * 100)}%`
-}
-
-function formatAverage(total, count) {
-  return (total / count).toFixed(1)
-}
-
-function TeamStats({ team, stats }) {
-  if (!stats) {
-    return (
-      <p className="team-stats-unavailable">
-        No completed-game stats for {team.shortName || team.name} in this
-        season.
-      </p>
-    )
-  }
-
-  return (
-    <div className="team-stats">
-      <h3>{team.shortName || team.name}</h3>
-      <p>
-        {stats.wins}-{stats.losses}
-        {stats.ties > 0 ? `-${stats.ties}` : ''} record ·{' '}
-        {formatPercentage(stats.wins / stats.games)} wins
-      </p>
-      <p>
-        {formatAverage(stats.pointsFor, stats.games)} points for ·{' '}
-        {formatAverage(stats.pointsAgainst, stats.games)} against per game
-      </p>
-      <p>{stats.games} completed games</p>
-    </div>
-  )
-}
+const STATES = ['ready', 'loading', 'error', 'empty']
 
 export default function PredictorPage() {
-  const [games, setGames] = useState([])
-  const [teams, setTeams] = useState([])
-  const [loadingTeams, setLoadingTeams] = useState(true)
-  const [teamsError, setTeamsError] = useState('')
-  const [awayTeamId, setAwayTeamId] = useState('')
-  const [homeTeamId, setHomeTeamId] = useState('')
-  const [selectedSeason, setSelectedSeason] = useState('')
-  const [site, setSite] = useState('neutral')
-  const [generatedPrediction, setGeneratedPrediction] = useState(null)
+  // Team A and Team B are the two sides of the matchup; the venue decides which one is home.
+  const [teamAId, setTeamAId] = useState('')
+  const [teamBId, setTeamBId] = useState('')
+  const [season, setSeason] = useState(getCurrentSeason)
+  const [venue, setVenue] = useState(VENUE_NEUTRAL)
+  const [generating, setGenerating] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
+  const teamA = findTeamById(MOCK_TEAMS, teamAId)
+  const teamB = findTeamById(MOCK_TEAMS, teamBId)
 
-    async function loadTeams() {
-      try {
-        const response = await fetch('/games')
-        if (!response.ok) {
-          throw new Error(`Could not load teams (HTTP ${response.status}).`)
-        }
-
-        const games = await response.json()
-        if (!Array.isArray(games)) {
-          throw new Error('The games API returned an invalid response.')
-        }
-
-        const availableTeams = getTeams(games)
-        if (availableTeams.length === 0) {
-          throw new Error('No teams were found in the games dataset.')
-        }
-
-        if (!cancelled) {
-          setGames(games)
-          setTeams(availableTeams)
-          setTeamsError('')
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setTeamsError(
-            error instanceof Error ? error.message : 'Could not load teams.',
-          )
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingTeams(false)
-        }
-      }
-    }
-
-    loadTeams()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const awayTeam = teams.find((team) => team.id === awayTeamId)
-  const homeTeam = teams.find((team) => team.id === homeTeamId)
-  const homeStates = useMemo(() => getTeamHomeStates(games), [games])
-  const availableSeasons = useMemo(
-    () => getAvailableSeasons(games, awayTeamId, homeTeamId),
-    [games, awayTeamId, homeTeamId],
-  )
-  const season =
-    availableSeasons.find(
-      (availableSeason) => availableSeason === selectedSeason,
-    ) ?? availableSeasons[0]
-  const seasonStats = useMemo(
-    () => (season ? calculateSeasonStats(games, season) : new Map()),
-    [games, season],
-  )
-  const awayStats = seasonStats.get(awayTeamId)
-  const homeStats = seasonStats.get(homeTeamId)
-  const prediction =
-    awayStats && homeStats
-      ? predictMatchup(seasonStats, awayTeamId, homeTeamId, site)
-      : null
-  const siteOptions = [
-    { value: 'neutral', label: 'Neutral site' },
-    {
-      value: 'left',
-      label: awayTeam
-        ? `${homeStates.get(awayTeamId) || awayTeam.shortName || awayTeam.name} home`
-        : 'Left team home',
-    },
-    {
-      value: 'right',
-      label: homeTeam
-        ? `${homeStates.get(homeTeamId) || homeTeam.shortName || homeTeam.name} home`
-        : 'Right team home',
-    },
-  ]
-  const matchupDescription =
-    awayTeam && homeTeam
-      ? `${awayTeam.shortName || awayTeam.name} vs ${homeTeam.shortName || homeTeam.name}`
-      : 'Select an away and home team to build your matchup.'
-
-  function updateMatchup(update) {
-    update()
+  // The dropdowns already disable the other side's team; these guards keep state valid regardless.
+  const selectTeamA = (id) => {
+    if (!isSameTeam(id, teamBId)) setTeamAId(id)
+  }
+  const selectTeamB = (id) => {
+    if (!isSameTeam(id, teamAId)) setTeamBId(id)
   }
 
-  function generatePrediction() {
-    if (!prediction || !season || !awayTeam || !homeTeam) {
-      return
-    }
+  // Matches the `matchup` part of the shared CustomPredictionRequest. Null until the form is valid.
+  const matchupRequest = buildMatchupRequest({
+    teamAId,
+    teamBId,
+    season,
+    venue,
+  })
 
-    setGeneratedPrediction({
-      ...prediction,
-      awayTeamId,
-      homeTeamId,
-      awayTeam,
-      homeTeam,
-      predictedWinner:
-        prediction.winnerTeamId === awayTeamId ? awayTeam : homeTeam,
-      matchupDescription: `${awayTeam.shortName || awayTeam.name} vs ${homeTeam.shortName || homeTeam.name}`,
-      season,
-      site,
-      siteLabel:
-        siteOptions.find((option) => option.value === site)?.label ||
-        'Neutral site',
-      awayStats,
-      homeStats,
-    })
+  const handleGenerate = async () => {
+    if (!matchupRequest || generating) return
+    setGenerating(true)
+    try {
+      // TODO(#69): await the Custom Predictions API call with matchupRequest and show the results.
+    } finally {
+      setGenerating(false)
+    }
   }
+
+  // Until the API (#69) is connected, the results
+  // show an empty state. Add ?mock to see mock data, &state=loading|error|empty to see the
+  // other states, and &favored=b to make Team B the favorite.
+  const [params] = useSearchParams()
+  const useMock = params.has('mock')
+  const requestedState = params.get('state')
+  const status =
+    useMock && STATES.includes(requestedState)
+      ? requestedState
+      : useMock
+        ? 'ready'
+        : 'empty'
+  const resultTeamA = useMock ? MOCK_TEAM_A : undefined
+  const resultTeamB = useMock ? MOCK_TEAM_B : undefined
+  const aggregate =
+    params.get('favored') === 'b' ? MOCK_AGGREGATE_B_FAVORED : MOCK_AGGREGATE
 
   return (
     <div className="predictor-page">
       <header className="predictor-page-header">
         <h1>Custom Predictor</h1>
         <p className="predictor-intro">
-          Build a matchup from teams and their completed-season stats.
+          Build any matchup. Compare the models. Find your edge.
         </p>
       </header>
 
@@ -192,248 +99,88 @@ export default function PredictorPage() {
             <div>
               <h2 id="matchup-title">1. Build your matchup</h2>
               <p className="region-description">
-                Choose two teams, a season, and where the game is played.
+                Choose two teams and the conditions for your prediction.
               </p>
             </div>
           </div>
 
           <div className="matchup-selectors">
-            <label className="team-selector">
-              <span className="field-label">Team A</span>
-              <select
-                value={awayTeamId}
-                onChange={(event) =>
-                  updateMatchup(() => setAwayTeamId(event.target.value))
-                }
-                disabled={loadingTeams || Boolean(teamsError)}
-              >
-                <option value="" disabled>
-                  {loadingTeams ? 'Loading teams...' : 'Select a team'}
-                </option>
-                {teams.map((team) => (
-                  <option
-                    key={team.id}
-                    value={team.id}
-                    disabled={team.id === homeTeamId}
-                  >
-                    {team.shortName || team.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <TeamSelect
+              label="Team A"
+              side="away"
+              teams={MOCK_TEAMS}
+              value={teamAId}
+              onChange={selectTeamA}
+              disabledTeamId={teamBId}
+            />
 
             <span className="matchup-divider" aria-hidden="true">
               VS
             </span>
 
-            <label className="team-selector">
-              <span className="field-label">Team B</span>
+            <TeamSelect
+              label="Team B"
+              side="home"
+              teams={MOCK_TEAMS}
+              value={teamBId}
+              onChange={selectTeamB}
+              disabledTeamId={teamAId}
+            />
+          </div>
+
+          <div className="matchup-conditions">
+            <label className="season-select">
+              <span className="field-label">Season year</span>
               <select
-                value={homeTeamId}
-                onChange={(event) =>
-                  updateMatchup(() => setHomeTeamId(event.target.value))
-                }
-                disabled={loadingTeams || Boolean(teamsError)}
+                value={season}
+                onChange={(event) => setSeason(Number(event.target.value))}
               >
-                <option value="" disabled>
-                  {loadingTeams ? 'Loading teams...' : 'Select a team'}
-                </option>
-                {teams.map((team) => (
-                  <option
-                    key={team.id}
-                    value={team.id}
-                    disabled={team.id === awayTeamId}
-                  >
-                    {team.shortName || team.name}
+                {getSeasonOptions(getCurrentSeason()).map((year) => (
+                  <option key={year} value={year}>
+                    {year}
                   </option>
                 ))}
               </select>
             </label>
+
+            <VenueToggle
+              label="Venue / home field"
+              options={getVenueOptions(teamA, teamB)}
+              value={venue}
+              onChange={setVenue}
+            />
+
+            <GenerateButton
+              disabled={!matchupRequest}
+              pending={generating}
+              onClick={handleGenerate}
+            />
           </div>
-          <div className="matchup-options">
-            <label className="season-selector">
-              <span className="field-label">Season</span>
-              <select
-                value={season ?? ''}
-                onChange={(event) =>
-                  updateMatchup(() =>
-                    setSelectedSeason(Number(event.target.value)),
-                  )
-                }
-                disabled={availableSeasons.length === 0}
-              >
-                {availableSeasons.length === 0 ? (
-                  <option value="">No shared seasons</option>
-                ) : (
-                  availableSeasons.map((availableSeason) => (
-                    <option key={availableSeason} value={availableSeason}>
-                      {availableSeason}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
-            <div
-              className="site-selector"
-              role="group"
-              aria-label="Game location"
-            >
-              {siteOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={site === option.value}
-                  className={site === option.value ? 'selected' : ''}
-                  onClick={() => updateMatchup(() => setSite(option.value))}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <button
-              className="generate-prediction-button"
-              type="button"
-              onClick={generatePrediction}
-              disabled={!awayTeam || !homeTeam || !season || !prediction}
-            >
-              Generate predictions →
-            </button>
-          </div>
-          {teamsError && (
-            <p className="region-description" role="alert">
-              {teamsError}
-            </p>
-          )}
         </section>
 
         <section
           className="predictor-region results-region"
           aria-labelledby="results-title"
         >
-          <div className="predictor-section-heading">
-            <div>
-              <h2 id="results-title">2. Your Prediction</h2>
-              <p className="region-description">
-                {generatedPrediction?.matchupDescription || matchupDescription}
-              </p>
-            </div>
-          </div>
-          {!generatedPrediction && (!awayTeam || !homeTeam) ? (
-            <div className="prediction-empty-state">
-              <div className="prediction-empty-icon" aria-hidden="true">
-                ↗
-              </div>
-              <h3>Choose two teams to get started</h3>
-              <p>
-                The estimate uses each team&apos;s completed games from a shared
-                season.
-              </p>
-            </div>
-          ) : !generatedPrediction && !season ? (
-            <div className="prediction-empty-state">
-              <h3>No shared season stats available</h3>
-              <p>
-                These teams have no season in common with completed games in the
-                loaded dataset.
-              </p>
-            </div>
-          ) : !generatedPrediction && (!awayStats || !homeStats) ? (
-            <div className="prediction-empty-state">
-              <h3>Not enough completed-game data</h3>
-              <p>
-                At least one selected team has no completed games in {season}.
-              </p>
-            </div>
-          ) : !generatedPrediction ? (
-            <div className="prediction-empty-state">
-              <div className="prediction-empty-icon" aria-hidden="true">
-                ↗
-              </div>
-              <h3>Ready when you are</h3>
-              <p>
-                Choose a game location, then generate a prediction for {season}.
-              </p>
-            </div>
-          ) : (
-            <div className="prediction-result">
-              <p className="prediction-method-label">
-                Elo-style estimate · {generatedPrediction.season} season ·{' '}
-                {generatedPrediction.siteLabel}
-              </p>
-              <h3>
-                {generatedPrediction.predictedWinner.shortName ||
-                  generatedPrediction.predictedWinner.name}{' '}
-                favored
-              </h3>
-              <div className="prediction-probabilities">
-                <div className="probability-labels">
-                  <div className="probability-team left">
-                    <span>
-                      {generatedPrediction.awayTeam.shortName ||
-                        generatedPrediction.awayTeam.name}
-                    </span>
-                    <strong>
-                      {formatPercentage(generatedPrediction.leftWinProbability)}
-                    </strong>
-                  </div>
-                  <div className="probability-team right">
-                    <span>
-                      {generatedPrediction.homeTeam.shortName ||
-                        generatedPrediction.homeTeam.name}
-                    </span>
-                    <strong>
-                      {formatPercentage(
-                        generatedPrediction.rightWinProbability,
-                      )}
-                    </strong>
-                  </div>
-                </div>
-                <div
-                  className="probability-track"
-                  role="img"
-                  aria-label={`${generatedPrediction.awayTeam.name}: ${formatPercentage(generatedPrediction.leftWinProbability)}, ${generatedPrediction.homeTeam.name}: ${formatPercentage(generatedPrediction.rightWinProbability)}`}
-                >
-                  <span
-                    className="probability-fill away"
-                    style={{
-                      width: `${generatedPrediction.leftWinProbability * 100}%`,
-                    }}
-                  />
-                </div>
-                <p className="probability-caption">
-                  Win probability, not a measure of model accuracy
-                </p>
-              </div>
-              <div className="team-stats-grid">
-                <TeamStats
-                  team={generatedPrediction.awayTeam}
-                  stats={generatedPrediction.awayStats}
-                />
-                <TeamStats
-                  team={generatedPrediction.homeTeam}
-                  stats={generatedPrediction.homeStats}
-                />
-              </div>
-              <p className="prediction-disclaimer">
-                Based on completed results in the loaded dataset. The selected
-                home team receives a home-field adjustment; neutral-site games
-                receive none. This is a statistical baseline, not a trained
-                prediction model.
-              </p>
-            </div>
-          )}
+          <ConsensusPrediction
+            teamA={resultTeamA}
+            teamB={resultTeamB}
+            matchup={MOCK_MATCHUP}
+            aggregate={aggregate}
+            modelCount={MOCK_PREDICTIONS.length}
+            status={status}
+          />
         </section>
 
         <section
           className="predictor-region models-region"
           aria-labelledby="methods-title"
         >
-          {/* Mock data until the page is connected to the Predictions API (#69) */}
           <PredictionMethods
-            teamA={MOCK_TEAM_A}
-            status="ready"
+            teamA={resultTeamA}
+            status={status}
             predictions={MOCK_PREDICTIONS}
-            aggregate={MOCK_AGGREGATE}
+            aggregate={aggregate}
             tiers={MOCK_TIERS}
           />
         </section>

@@ -103,14 +103,14 @@ http://localhost:8080
 ---
 
 Startup ingestion is enabled by default. `BackendApplication` implements `ApplicationRunner`
-and attempts to load the live current-season feed, then loads the packaged historical dataset.
+and loads the live current-season feed first, then the packaged historical dataset.
 Maven copies `data/historical/Schedule-2025.json` into the application classpath at build time,
-so historical loading does not depend on the launch directory. If the live feed is unavailable
-or returns unusable data, the backend logs a warning and continues with historical data; failures
-loading the historical dataset still fail startup. Wait for startup to complete before testing
-loaded results. After live ingestion succeeds, Java publishes live-season snapshots to Python and
-stores the returned IDs. Start Python first; it can start without a snapshot file. Publication
-failures are logged without failing backend startup. Set
+so historical loading does not depend on the launch directory. Network access is still required
+for the live feed. An ingestion error fails startup;
+if the live fetch fails, the historical load is not attempted. Wait for startup to complete
+before testing loaded results. After ingestion succeeds, Java publishes live-season snapshots
+to Python and stores the returned IDs. Start Python first; it can start without a snapshot
+file. Publication failures are logged without failing backend startup. Set
 `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false` to skip publishing while retaining ingestion.
 Java then predicts every scheduled game in each live season in the background (see
 [Startup predictions](#startup-predictions)).
@@ -323,6 +323,20 @@ The internal Game model and its schema remain unchanged. Consumers validating HT
 responses must use GameResponse instead of Game. See the
 [example response](../shared/examples/game-response.json).
 
+### `GET /api/models/performance`
+
+Returns `200` with each model's evaluated winner-pick accuracy for the required `season`,
+for the Game Breakdown's accuracy badges. It counts the stored predictions (pregame or
+replayed) for the season's completed, untied games, and labels each model `HIGH`,
+`MEDIUM`, or `LOW` using `prediction.performance.high-threshold` (0.65),
+`medium-threshold` (0.58), and `min-games` (50). A missing or invalid season returns
+`400`. See the [schema](../shared/schemas/model-performance-report.schema.json) and the
+[decision record](../docs/decisions/2026-12-06-evaluated-model-accuracy.md).
+
+```bash
+curl -s 'http://localhost:8080/api/models/performance?season=2026' | python3 -m json.tool
+```
+
 ### Try the games endpoints
 
 Run these in another terminal after starting the backend. Replace `GAME_ID` and `TEAM_ID`
@@ -383,10 +397,16 @@ index once, with the model ID, execution kind, and method from the Python regist
 The method is required for custom request selection: Glicko-2 uses model ID
 `glicko2` and method `GLICKO2`. Simulation entries also specify default trials.
 
-XGBoost remains opt-in. After configuring its trained artifact in Python, append
-model index 5 with `model-id=xgboost-v1`, `execution-kind=DETERMINISTIC`, and
-`method=MACHINE_LEARNING`. Do not add a second list for custom predictions or
-reuse an existing index; those properties would overwrite the scheduled-game defaults.
+Do not add a second list for custom predictions or reuse an existing index; those
+properties would overwrite the scheduled-game defaults.
+
+Each entry may also set `weight`, the model's share of the Games consensus. Scheduled
+games store a `WEIGHTED_AVERAGE` aggregate of their successful weighted models in
+`predictions.aggregate`. A model without a weight, such as the coin flip, is listed
+but never counted, and a game where no weighted model succeeded has no aggregate.
+Weights must be nonnegative and finite, and a model listed twice must use one weight.
+The defaults and their reasoning are in
+[the consensus weights ADR](../docs/decisions/2026-12-03-mvp-consensus-weights.md).
 
 ## Architecture
 
@@ -405,6 +425,8 @@ data by default but does not send a prediction execution request.
 | `PREDICTION_SERVICE_REQUEST_TIMEOUT` | `30s`                   |
 | `PREDICTION_SNAPSHOT_PUBLISH_ENABLED` | `true` |
 | `PREDICTION_STARTUP_ENABLED` | `true` |
+| `PREDICTION_REPLAY_ENABLED` | `true` |
+| `PREDICTION_REPLAY_MIN_TEAM_GAMES` | `1` |
 | `PREDICTION_SNAPSHOT_FALLBACK_SEASON` | `0` (disabled) |
 | `PREDICTION_SNAPSHOT_FALLBACK_ID` | Empty (disabled) |
 
@@ -443,11 +465,26 @@ in the games endpoints' `predictions` field:
 | `AVAILABLE` | At least one model succeeded. Failed models are left out of `models`. |
 | `UNAVAILABLE` | No model succeeded, for example because Python is down or publication failed. |
 
-Completed games, other seasons, and all games when the job is disabled have no
-`predictions` field. Set `PREDICTION_STARTUP_ENABLED=false` (or disable orchestration)
-to skip the job. Results are lost on restart and are not recalculated when game data
-changes (#65). See the
+Completed games are covered by the season replay below. Set
+`PREDICTION_STARTUP_ENABLED=false` (or disable orchestration) to skip the job. Results
+are lost on restart and are not recalculated when game data changes (#65). See the
 [decision record](../docs/decisions/2026-11-15-embedded-game-predictions.md).
+
+## Season replay
+
+`SeasonReplayService` gives every completed game in every loaded season the
+prediction it would have had before kickoff. It replays each season week by week,
+newest season first. For each week it publishes an as-of snapshot holding only
+earlier weeks' results, then predicts that week's games against it. Replayed
+predictions carry a `replay` object (`asOfWeek`, `asOf`, `dataSnapshotId`) and never
+replace a prediction made before kickoff. Games whose teams have no earlier results
+are `UNAVAILABLE`. XGBoost is left out of 2025, the season its packaged artifact was
+trained on (`prediction.replay.trained-through.xgboost-v1`).
+
+The replay runs on its own background thread. On the real data it took about 9 minutes
+for both seasons on a laptop, with the current season done in about 4. Set `PREDICTION_REPLAY_ENABLED=false` to skip it. See the
+[architecture guide](../docs/architecture/season-replay.md) and the
+[decision record](../docs/decisions/2026-12-04-season-replay.md).
 
 ---
 
@@ -464,29 +501,25 @@ thread interrupt flag. Requests are not automatically retried.
 
 Orchestration is enabled by default. The in-memory canonical store implements
 `PredictionDataProvider`, and `application.properties` selects every model the Python
-service always registers:
+service registers by default:
 
-| Index | Model ID | Execution kind | Trials |
-| --- | --- | --- | --- |
-| 0 | `elo-v1` | `DETERMINISTIC` | - |
-| 1 | `glicko2` | `DETERMINISTIC` | - |
-| 2 | `bradley-terry-v1` | `DETERMINISTIC` | - |
-| 3 | `monte-carlo-v1` | `SIMULATION` | 10000 |
-| 4 | `coin-flip-v1` | `SIMULATION` | 1000 |
+| Index | Model ID | Execution kind | Trials | Consensus weight |
+| --- | --- | --- | --- | --- |
+| 0 | `elo-v1` | `DETERMINISTIC` | - | 1.0 |
+| 1 | `glicko2` | `DETERMINISTIC` | - | 1.0 |
+| 2 | `bradley-terry-v1` | `DETERMINISTIC` | - | 1.0 |
+| 3 | `monte-carlo-v1` | `SIMULATION` | 10000 | 1.0 |
+| 4 | `coin-flip-v1` | `SIMULATION` | 1000 | none |
+| 5 | `xgboost-v1` | `DETERMINISTIC` | - | 0.5 |
 
 Set `PREDICTION_ORCHESTRATION_ENABLED=false` to disable orchestration. Model IDs must
 be registered in Python; Java configuration does not install adapters or discover
 their capabilities. A Python test checks that every default selection is registered.
 
-XGBoost is not selected by default because Python registers it only when a trained
-artifact is configured (see the prediction service's
-[Registered models](../prediction/README.md#registered-models)). After configuring
-one, add it in a local Spring properties file:
-
-```properties
-prediction.orchestration.models[5].model-id=xgboost-v1
-prediction.orchestration.models[5].execution-kind=DETERMINISTIC
-```
+XGBoost uses the artifact packaged with the Python service (see
+[Registered models](../prediction/README.md#registered-models)). If Python runs with
+XGBoost turned off, its executions fail with `NOT_FOUND` and games use the other
+models.
 
 Optional `configuration-json` supplies a JSON object of model-specific settings.
 For a model that supports such a setting, an example is
@@ -506,7 +539,7 @@ is rejected rather than inferred, and game status is not derived or changed.
 
 Source integration, mapping, historical ingestion, and game-status handling live in
 the ingestion packages. Orchestration tests supply canonical fixtures and a fake client.
-There is no HTTP prediction endpoint, aggregation layer, or persistent storage yet.
+Aggregation is in `PredictionAggregator`; there is no persistent storage yet.
 
 ### Orchestration example
 

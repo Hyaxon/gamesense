@@ -29,14 +29,41 @@ public final class PredictionResultFixtures {
 
   public static ModelExecutionOutcome.Success deterministic(
       Matchup matchup, String modelId, String displayName, PredictionMethod method) {
-    return success(matchup, modelId, displayName, method, ExecutionKind.DETERMINISTIC, null);
+    return deterministic(matchup, modelId, displayName, method, matchup.homeTeamId(), 0.6);
+  }
+
+  /** A deterministic success that picks the given winner with the given confidence. */
+  public static ModelExecutionOutcome.Success deterministic(
+      Matchup matchup,
+      String modelId,
+      String displayName,
+      PredictionMethod method,
+      String winnerTeamId,
+      double confidence) {
+    return success(
+        matchup,
+        modelId,
+        displayName,
+        method,
+        ExecutionKind.DETERMINISTIC,
+        null,
+        winnerTeamId,
+        confidence);
   }
 
   public static ModelExecutionOutcome.Success simulation(
       Matchup matchup, String modelId, String displayName, PredictionMethod method) {
     SimulationOutcome simulation =
         new SimulationOutcome(modelId + "-simulation", method, 1000, 0.6, 0.4, GENERATED_AT);
-    return success(matchup, modelId, displayName, method, ExecutionKind.SIMULATION, simulation);
+    return success(
+        matchup,
+        modelId,
+        displayName,
+        method,
+        ExecutionKind.SIMULATION,
+        simulation,
+        matchup.homeTeamId(),
+        0.6);
   }
 
   public static ModelExecutionOutcome.Failure failure(String modelId) {
@@ -59,7 +86,9 @@ public final class PredictionResultFixtures {
       String displayName,
       PredictionMethod method,
       ExecutionKind kind,
-      SimulationOutcome simulation) {
+      SimulationOutcome simulation,
+      String winnerTeamId,
+      double confidence) {
     String executionId = modelId + "-execution";
     ModelExecutionResult result =
         new ModelExecutionResult(
@@ -70,8 +99,8 @@ public final class PredictionResultFixtures {
             new SinglePredictionResult(
                 modelId + "-prediction",
                 method,
-                matchup.homeTeamId(),
-                0.6,
+                winnerTeamId,
+                confidence,
                 GENERATED_AT,
                 null,
                 null),

@@ -46,6 +46,13 @@ describe('PredictionMethods', () => {
     expect(html.match(/class="tier-badge/g)).toHaveLength(6)
   })
 
+  it('shows the empty state when there is no team yet', () => {
+    const html = render({ ...READY, teamA: undefined })
+
+    expect(html).toContain('Generate predictions')
+    expect(html).not.toContain('prediction-row')
+  })
+
   it('shows loading, error and empty states instead of rows', () => {
     expect(render({ status: 'loading' })).toContain('Generating predictions')
     expect(render({ status: 'error' })).toContain('could not be generated')

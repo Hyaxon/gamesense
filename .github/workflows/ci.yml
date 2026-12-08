@@ -23,11 +23,10 @@ jobs:
         env:
           BRANCH_NAME: ${{ github.head_ref }}
         run: |
-          if [[ ! "$BRANCH_NAME" =~ ^tickets/(s[0-9]+-[0-9]+-[a-z0-9]+(-[a-z0-9]+)*|[0-9]+-[a-z0-9]+(-[a-z0-9]+)*)$ ]]; then
+          if [[ ! "$BRANCH_NAME" =~ ^tickets/(s[0-9]+-)?[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
             echo "Invalid branch name: $BRANCH_NAME"
             echo "Expected format: tickets/s<sprint>-<number>-<name> or tickets/<number>-<name>"
-            echo "Example: tickets/s2-8-games-api-connection"
-            echo "Legacy example: tickets/27-functional-prediction-page"
+            echo "Examples: tickets/s2-8-games-api-connection, tickets/28-consensus-prediction-ui"
             exit 1
           fi
 

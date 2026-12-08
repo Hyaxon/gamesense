@@ -2,8 +2,8 @@
 
 ## Branching Strategy
 
-- Prefer feature branches from `main` using `tickets/s{sprint-number}-{ticket-number}-{ticket-name}` (e.g., `tickets/s2-8-games-api-connection`). Sprint and ticket numbers must be numeric; names must use lowercase words separated by hyphens.
-- CI also accepts the legacy `tickets/{ticket-number}-{ticket-name}` format.
+- Create feature branches from `main` using `tickets/s{sprint-number}-{ticket-number}-{ticket-name}` (e.g., `tickets/s2-8-games-api-connection`). Sprint and ticket numbers must be numeric; names must use lowercase words separated by hyphens.
+- The legacy `tickets/{ticket-number}-{ticket-name}` convention is also accepted by CI, so existing PR branches do not need to be renamed. Prefer the sprint-based format for new branches.
 - Always keep pull requests focused on single tasks or tickets.
 
 ## Code Standards
@@ -30,7 +30,7 @@
 
 ## CI checks
 
-GitHub Actions runs on pull requests targeting `main`, new commits to those pull requests, and pushes to `main`. PR branch names may use either `tickets/s<sprint>-<number>-<description>` or the legacy `tickets/<number>-<description>` format, with lowercase words separated by hyphens.
+GitHub Actions runs on pull requests targeting `main`, new commits to those pull requests, and pushes to `main`. PR branch names may use `tickets/s<sprint>-<number>-<description>` or the legacy `tickets/<number>-<description>`, with lowercase words separated by hyphens (for example, `tickets/s2-8-games-api-connection` or `tickets/28-consensus-prediction-ui`).
 
 The workflow runs Python tests and Ruff checks, Java tests with Checkstyle and Spotless, and frontend Vitest tests, ESLint, Prettier, and production build checks. Checks do not automatically fix source files.
 
