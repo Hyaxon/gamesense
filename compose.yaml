@@ -1,0 +1,29 @@
+# Starts the full stack: docker compose up --build
+services:
+  prediction:
+    build:
+      context: .
+      dockerfile: prediction/Dockerfile
+    environment:
+      # Optional: a snapshot file inside the image, e.g. prediction/tests/fixtures/season-2025.json
+      PREDICTION_SNAPSHOT_PATH: ${PREDICTION_SNAPSHOT_PATH:-}
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      PREDICTION_SERVICE_BASE_URL: ${PREDICTION_SERVICE_BASE_URL:-http://prediction:8000}
+    depends_on:
+      prediction:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: frontend
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend

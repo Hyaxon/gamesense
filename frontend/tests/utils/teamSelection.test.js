@@ -9,6 +9,7 @@ import {
   getTeamInitials,
   isSameTeam,
   nextEnabledIndex,
+  sortTeamsByName,
 } from '../../src/utils/teamSelection.js'
 
 describe('teamSelection', () => {
@@ -48,5 +49,17 @@ describe('teamSelection', () => {
     expect(nextEnabledIndex(teams, teams[2].id, 0, -1)).toBe(1)
     expect(nextEnabledIndex(teams, '', -1, 1)).toBe(0)
     expect(nextEnabledIndex([teams[0]], teams[0].id, -1, 1)).toBe(-1)
+  })
+})
+
+describe('sortTeamsByName', () => {
+  it('sorts a copy by display name', () => {
+    const teams = [
+      { id: '2', name: 'Texas Longhorns', shortName: 'Texas' },
+      { id: '1', name: 'Alabama Crimson Tide', shortName: 'Alabama' },
+    ]
+    expect(sortTeamsByName(teams).map((t) => t.id)).toEqual(['1', '2'])
+    expect(teams[0].id).toBe('2')
+    expect(sortTeamsByName(undefined)).toEqual([])
   })
 })

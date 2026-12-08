@@ -1,0 +1,5 @@
+# Scripts and config read inside the Linux containers must keep LF line endings,
+# even in Windows checkouts, or the backend image build fails.
+backend/mvnw text eol=lf
+backend/.mvn/wrapper/maven-wrapper.properties text eol=lf
+*.sh text eol=lf

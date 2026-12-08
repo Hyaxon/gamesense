@@ -180,3 +180,25 @@
     width: 100%;
   }
 }
+
+.matchup-message {
+  max-width: 58rem;
+  margin: 1rem auto 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.matchup-error {
+  color: var(--color-negative);
+}
+
+.matchup-retry {
+  padding: 0;
+  border: 0;
+  color: var(--color-accent);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

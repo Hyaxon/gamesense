@@ -46,7 +46,7 @@ class PredictionControllerTest {
 
   private org.springframework.test.web.servlet.ResultActions submit(String body) throws Exception {
     return mvc.perform(
-        post("/predictions/custom").contentType(MediaType.APPLICATION_JSON).content(body));
+        post("/api/predictions/custom").contentType(MediaType.APPLICATION_JSON).content(body));
   }
 
   @Test

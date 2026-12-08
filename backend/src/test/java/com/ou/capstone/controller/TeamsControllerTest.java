@@ -48,14 +48,14 @@ class TeamsControllerTest {
 
   @Test
   void listsAllTeams() throws Exception {
-    mvc.perform(get("/teams"))
+    mvc.perform(get("/api/teams"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(3));
   }
 
   @Test
   void filtersByConference() throws Exception {
-    mvc.perform(get("/teams").param("conference", "Big Ten"))
+    mvc.perform(get("/api/teams").param("conference", "Big Ten"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].id").value("idle"));
@@ -63,28 +63,28 @@ class TeamsControllerTest {
 
   @Test
   void filtersBySeason() throws Exception {
-    mvc.perform(get("/teams").param("season", "2025"))
+    mvc.perform(get("/api/teams").param("season", "2025"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(2));
   }
 
   @Test
   void seasonWithNoGamesReturnsEmptyList() throws Exception {
-    mvc.perform(get("/teams").param("season", "1999"))
+    mvc.perform(get("/api/teams").param("season", "1999"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(0));
   }
 
   @Test
   void combinesSeasonAndConferenceFilters() throws Exception {
-    mvc.perform(get("/teams").param("season", "2025").param("conference", "Big Ten"))
+    mvc.perform(get("/api/teams").param("season", "2025").param("conference", "Big Ten"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(0));
   }
 
   @Test
   void returnsOneTeamById() throws Exception {
-    mvc.perform(get("/teams/home"))
+    mvc.perform(get("/api/teams/home"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value("home"))
         .andExpect(jsonPath("$.name").value("Oklahoma Sooners"))
@@ -93,6 +93,6 @@ class TeamsControllerTest {
 
   @Test
   void unknownTeamReturns404() throws Exception {
-    mvc.perform(get("/teams/nope")).andExpect(status().isNotFound());
+    mvc.perform(get("/api/teams/nope")).andExpect(status().isNotFound());
   }
 }
