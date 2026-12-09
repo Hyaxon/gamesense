@@ -1,0 +1,6 @@
+# HTTPS entry point for the hosted stack (#125). SITE_ADDRESS comes from .env.
+# Caddy obtains and renews the certificate for that DNS name automatically.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy frontend:80
+}

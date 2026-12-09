@@ -13,3 +13,5 @@ class PredictionModel(Protocol):
     def execute(
         self, request: ModelExecutionRequest, context: PredictionContext
     ) -> ModelExecutionResponse: ...
+
+

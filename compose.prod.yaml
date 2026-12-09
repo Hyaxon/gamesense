@@ -1,0 +1,41 @@
+# Production overrides for the hosted VM (#125), layered on compose.yaml.
+# Set COMPOSE_FILE=compose.yaml:compose.prod.yaml in .env (see .env.example) so plain
+# `docker compose` commands use both files. See docs/deployment.md.
+services:
+  prediction:
+    restart: unless-stopped
+
+  backend:
+    restart: unless-stopped
+
+  frontend:
+    restart: unless-stopped
+
+  # Terminates HTTPS and forwards everything to the frontend, which serves the app and
+  # proxies /api to the backend, so the app and API share one origin.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env to the VM's DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Keeps certificates across restarts, so Let's Encrypt is not asked again.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  caddy_data:
+  caddy_config:

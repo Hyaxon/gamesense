@@ -155,6 +155,9 @@ the frontend port is published.
 | `BACKEND_URL` | `http://backend:8080` | Where the frontend proxies `/api` |
 | `PREDICTION_SNAPSHOT_PATH` | empty | Optional snapshot file inside the Python image |
 
+To deploy the stack to Azure with HTTPS, follow the
+[deployment runbook](docs/deployment.md).
+
 Set variables in your shell or a `.env` file next to `compose.yaml`. Other backend
 settings (see the backend README) can be added under `backend.environment`.
 
