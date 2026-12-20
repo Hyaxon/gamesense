@@ -1,186 +1,274 @@
 # GameSense: Sports Prediction Platform
 
 GameSense is a college football prediction platform built with React, Java, and
-Python. It turns historical schedules and game results into shared team/game
-records, runs prediction models against that data, and returns winner predictions,
-confidence values, and model-specific diagnostics.
+Python. It ingests schedules and results, runs six prediction models, and presents
+individual model predictions, consensus picks, and evaluated winner-pick accuracy.
 
-The data ingestion and Java-to-Python prediction pipeline are implemented. The
-frontend currently provides the application layout and navigation; connecting
-those screens to live data and prediction results is still in progress.
+**Deployment status:** the site is no longer deployed. Run the application locally
+using Docker Compose or the development instructions below. The repository retains
+its Azure VM deployment configuration and runbook for future use.
 
 ## Current capabilities
 
-- **Historical ingestion:** reads schedule JSON, maps teams, conferences, and
-  games into canonical records, interprets locations and results, deduplicates
-  games, and reports skipped records. Ingestion currently returns in-memory data;
-  local tooling can export it as JSON snapshots.
-- **Prediction orchestration:** supports existing games and custom matchups,
-  validates their inputs, and executes configured models sequentially. Results
-  retain individual successes and categorized failures, including service errors,
-  timeouts, and invalid responses.
-- **Python execution framework:** provides immutable snapshot contexts, explicit
-  model registration, capability checks, request/result validation, and a common
-  adapter interface for prediction algorithms.
-- **Shared contracts:** JSON schemas and example payloads define teams, games,
-  matchups, model executions, predictions, simulations, and errors. Some contracts
-  describe planned API shapes rather than endpoints that are already available.
-- **Frontend foundation:** responsive navigation, routing, and a Games page with
-  Upcoming Games and Game Breakdown regions. These regions are placeholders;
-  other routes currently have blank content areas.
+- **Games:** browse upcoming current-season matchups and view each game's model
+  predictions, weighted consensus, and model accuracy badges.
+- **Custom Predictor:** select two teams, a season, and home-field or neutral-site
+  conditions, then request predictions and a consensus through the backend API.
+  Successful results remain available when some models fail.
+- **Game History:** compare current-season completed games with stored predictions,
+  review consensus and individual model accuracy, and distinguish replayed picks
+  from predictions made before a game.
+- **Data ingestion:** load the live college football feed and the bundled 2025
+  historical schedule into canonical team and game records, deduplicating games
+  and exposing them through REST endpoints.
+- **Background prediction and replay:** predict scheduled live-season games after
+  startup and replay completed games in each loaded season using only results
+  from earlier weeks. Predictions expose pending, available, and unavailable states.
+- **Model evaluation:** calculate season-level winner-pick accuracy from stored
+  results. An offline Python backtester also reports accuracy, Brier score,
+  log loss, and coverage.
+- **Shared contracts:** JSON schemas and example payloads define cross-service
+  requests, results, simulations, and errors, with validation in CI.
+
+Teams, Standings, and Settings remain disabled in navigation. Game recaps are not
+implemented. See [Current limitations](#current-limitations) for other boundaries.
 
 ## Architecture
 
-| Component          | Technology                            | Responsibility                                                                      |
-| ------------------ | ------------------------------------- | ----------------------------------------------------------------------------------- |
-| Frontend           | JavaScript, React, React Router, Vite | Application presentation and navigation                                             |
-| Backend            | Java 17, Spring Boot, Maven           | Canonical data, ingestion, validation, orchestration, and Python HTTP communication |
-| Prediction service | Python 3.12+, FastAPI, Uvicorn        | Model registration, snapshot access, execution, and standardized results            |
-| Shared contracts   | JSON Schema                           | Common data formats and cross-service validation rules                              |
+| Component | Technology | Responsibility |
+| --- | --- | --- |
+| Frontend | React 19, React Router, TanStack Query, Vite | Pages, navigation, API requests, and query caching |
+| Backend | Java 17, Spring Boot, Maven | Ingestion, canonical data, REST API, orchestration, consensus, replay, and accuracy reporting |
+| Prediction service | Python 3.12+, FastAPI, Uvicorn | Snapshot storage, model registration, validated execution, and standardized results |
+| Shared contracts | JSON Schema | Common data formats and validation rules |
 
 ```mermaid
 flowchart LR
-    Source[Schedule JSON] --> Ingestion[Java ingestion]
-    Ingestion --> Data[Canonical data and snapshots]
-    UI[React frontend] -. API integration pending .-> Backend[Java backend]
-    Data --> Backend
-    Backend -->|HTTP / JSON| Python[Python runner]
-    Data --> Python
-    Python --> Models[Model adapters and algorithms]
-    Models -->|Prediction results| Python
-    Python -->|HTTP / JSON| Backend
+    Live[Live feed] --> Backend[Java backend]
+    Historical[2025 schedule JSON] --> Backend
+    UI[React frontend] <-->|REST /api| Backend
+    Backend -->|Publish snapshots| Python[Python prediction service]
+    Backend <-->|Execute models / results| Python
+    Python <--> Models[Six model adapters]
+    Backend --> Results[In-memory predictions and accuracy]
+    Results --> Backend
 ```
 
-The backend resolves game and team identities through `PredictionDataProvider`
-and sends execution requests through `PythonPredictionClient`. Python retrieves
-the referenced snapshot and calls the registered model's adapter. Each adapter
-implements `get_descriptor()` and `execute(request, context)`, keeping model
-calculations separate from transport and orchestration.
-
-Results carry model identity, execution and snapshot IDs, timing, and either a
-prediction or an error. Collecting multiple model outcomes does not yet combine
-them into an ensemble prediction. The project currently uses local/in-memory data
-and JSON snapshots; there is no database-backed application storage.
+Java resolves teams and games, publishes immutable snapshots to Python, and
+executes configured models sequentially for each prediction request. Python's
+registry routes each execution to its model adapter. Java retains successful
+results and categorized failures, builds consensus predictions, and serves the UI.
+Both services use in-memory storage; there is no database.
 
 ## Prediction models
 
-Six model packages are implemented:
+The standard Python service registers the five models that require no trained
+artifact and loads XGBoost from its packaged artifact by default.
 
-| Model                                                                               | Model ID           | Behavior                                                                        |
-| ----------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------- |
-| [Elo](prediction/src/gamesense_prediction/models/elo/README.md)                     | `elo-v1`           | Replays completed games to calculate ratings and a matchup probability          |
-| [Glicko-2](prediction/src/gamesense_prediction/models/glicko/)                      | `glicko2`          | Uses ratings and rating deviations to estimate matchup outcomes                 |
-| [Bradley-Terry](prediction/src/gamesense_prediction/models/bradley_terry/README.md) | `bradley-terry-v1` | Fits relative team strengths from completed game outcomes                       |
-| [Monte Carlo](prediction/src/gamesense_prediction/models/monte_carlo/README.md)     | `monte-carlo-v1`   | Simulates scores from team scoring history and returns win probabilities        |
-| [Coin flip](prediction/src/gamesense_prediction/models/coin_flip/README.md)         | `coin-flip-v1`     | Provides a seeded fair-coin simulation baseline                                 |
-| [XGBoost](prediction/src/gamesense_prediction/models/xgboost/README.md)             | `xgboost-v1`       | Trains a classifier on historical features and performs deterministic inference |
+| Model | Model ID | Behavior |
+| --- | --- | --- |
+| [Elo](prediction/src/gamesense_prediction/models/elo/README.md) | `elo-v1` | Replays completed games to calculate ratings and matchup probabilities |
+| [Glicko-2](prediction/src/gamesense_prediction/models/glicko/) | `glicko2` | Uses ratings and rating deviations to estimate outcomes |
+| [Bradley-Terry](prediction/src/gamesense_prediction/models/bradley_terry/README.md) | `bradley-terry-v1` | Fits relative team strengths from completed game outcomes |
+| [Monte Carlo](prediction/src/gamesense_prediction/models/monte_carlo/README.md) | `monte-carlo-v1` | Simulates scores from team scoring history |
+| [Coin flip](prediction/src/gamesense_prediction/models/coin_flip/README.md) | `coin-flip-v1` | Provides a seeded fair-coin simulation baseline |
+| [XGBoost](prediction/src/gamesense_prediction/models/xgboost/README.md) | `xgboost-v1` | Uses a trained classifier and historical features for deterministic inference |
 
-Models share the same execution contract but have different history, training,
-and execution-mode requirements. Availability over HTTP depends on startup
-registration: the standard Python entry point currently registers coin flip;
-local examples demonstrate the other models, including an all-model service.
-XGBoost runs by default from an artifact trained on the 2025 season and counts
-for half a share of the Games consensus; see the
-[consensus weights ADR](docs/decisions/2026-12-03-mvp-consensus-weights.md).
-Implemented models and passing execution
-tests do not establish predictive accuracy; chronological evaluation and
-probability calibration remain further work.
+The Games consensus gives Elo, Glicko-2, Bradley-Terry, and Monte Carlo one share
+each, and XGBoost half a share. Coin flip is displayed as a baseline and excluded
+from that consensus. See the [consensus weights decision](docs/decisions/2026-12-03-mvp-consensus-weights.md).
+
+The packaged XGBoost artifact was trained on 2025 data. Season replay excludes it
+from 2025 and earlier seasons to avoid evaluating it on its training data.
+`PREDICTION_XGBOOST_MODEL_PATH` can select another artifact in the Python process;
+an empty value disables XGBoost, and a missing or invalid artifact skips that model
+without stopping the service. Update the backend's replay training cutoff when
+using a model trained on later data.
+
+Accuracy badges measure correct winner picks over completed, untied games with
+stored model predictions. Defaults are High at 65% or above, Medium at 58% or
+above, and Low below 58%, with no badge until 50 games have been evaluated.
+These describe observed performance, not calibrated probabilities or guaranteed
+outcomes. See [season replay](docs/architecture/season-replay.md) and
+[offline backtesting](docs/architecture/backtesting.md) for evaluation details.
 
 ## Repository layout
 
 ```text
-frontend/       React application, styles, and frontend tests
-backend/        Spring Boot application, ingestion, HTTP client, and orchestration
-prediction/     FastAPI service, model packages, training scripts, and tests
-shared/         JSON schemas, example payloads, and schema validation tooling
-config/         Shared code-quality configuration
-.github/        CI workflows
-docs/           Architecture, coding standards, and decision records
+frontend/          React application, styles, API clients, and frontend tests
+backend/           Spring Boot API, ingestion, orchestration, replay, and tests
+prediction/        FastAPI service, models, trained artifact, scripts, and tests
+data/historical/   Historical schedule data bundled into the backend build
+shared/            JSON schemas, example payloads, and schema validation tooling
+config/            Shared code-quality configuration
+.github/           CI workflow and pull request template
+docs/              Architecture, standards, decisions, and deployment runbook
+compose.yaml       Local three-service Docker stack
+compose.prod.yaml  Retained deployment overrides with Caddy HTTPS
+Caddyfile          Reverse-proxy configuration for deployment
 ```
-
-## Local development
-
-Requirements are JDK 17, Python 3.12 or newer, and Node.js 22.12 or newer with npm.
-The backend includes a Maven wrapper. Each application has its own dependency
-installation and startup instructions:
-
-- [Frontend setup](frontend/README.md): run the standalone UI, usually on port 5173.
-- [Backend setup](backend/README.md): build and run Spring Boot, normally on port 8080.
-- [Prediction service setup](prediction/README.md): install Python dependencies and
-  run FastAPI, normally on port 8000. `PREDICTION_SNAPSHOT_PATH` is optional;
-  without it, Python starts empty and accepts published snapshots.
-
-The backend exposes `GET /health`. Python exposes `GET /health`, `POST /snapshots`,
-and `POST /model-executions`. Start Python before the backend: Java ingests the live
-feed and historical data at startup, then publishes live-season snapshots and stores
-Python's returned IDs. Publication failures are logged without stopping the backend;
-ingestion failures still stop startup. Set `PREDICTION_SNAPSHOT_PUBLISH_ENABLED=false`
-to disable publication, or `GAMESENSE_INGESTION_ENABLED=false` to skip the entire
-startup ingestion/publication flow.
-
-Backend orchestration is enabled by default with Elo, Glicko-2, Bradley-Terry,
-Monte Carlo, and coin-flip selections; set `PREDICTION_ORCHESTRATION_ENABLED=false`
-to disable it. Startup does not automatically request a prediction. For file-based use,
-configure Java with `PREDICTION_SNAPSHOT_FALLBACK_SEASON` and
-`PREDICTION_SNAPSHOT_FALLBACK_ID`, plus canonical data matching Python's file.
-
-See the [connectivity guide](docs/architecture/prediction-service-connectivity.md)
-for configuration, restart limitations, and a Java-to-Python publish-and-execute
-smoke check using synthetic data.
 
 ## Run with Docker
 
-Requirements are Docker with Compose. From the repository root:
+Install Docker with Compose, then run from the repository root:
 
 ```bash
 docker compose up --build
 ```
 
-Open <http://localhost:3000>. The frontend container serves the built UI and
-forwards `/api` requests to the backend, so no Vite dev server is needed. The
-backend reaches Python at `http://prediction:8000`. The first build downloads
-dependencies and can take several minutes. `docker compose down` stops the stack.
+Open <http://localhost:3000>. The frontend container serves the built application
+and proxies `/api` to Java; Java reaches Python at `http://prediction:8000`.
+Only the frontend port is published. The first build downloads dependencies and
+can take several minutes.
 
-The backend fetches the live game feed at startup. If the feed is unavailable, it
-logs a warning and starts with the packaged 2025 data instead. Python keeps published
-data in memory, so if the `prediction` container restarts, restart `backend` too
-(`docker compose restart backend`) so it publishes again.
-Each container has a health check; `docker compose ps` shows their status. Only
-the frontend port is published.
+Local startup does not require a `.env` file. **Do not copy `.env.example` unchanged
+for local use:** it enables the retained production overrides and HTTPS hostname.
+For local overrides, create a `.env` containing only the settings you need.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `FRONTEND_PORT` | `3000` | Host port for the web UI |
-| `PREDICTION_SERVICE_BASE_URL` | `http://prediction:8000` | Where the backend finds Python |
-| `BACKEND_URL` | `http://backend:8080` | Where the frontend proxies `/api` |
-| `PREDICTION_SNAPSHOT_PATH` | empty | Optional snapshot file inside the Python image |
+| `PREDICTION_SERVICE_BASE_URL` | `http://prediction:8000` | Backend's Python service URL |
+| `BACKEND_URL` | `http://backend:8080` | Frontend proxy's backend URL |
+| `PREDICTION_SNAPSHOT_PATH` | empty | Optional snapshot file inside the Python container |
 
-To deploy the stack to Azure with HTTPS, follow the
-[deployment runbook](docs/deployment.md).
+Additional backend or Python settings must be passed into the corresponding
+service's `environment` in Compose; putting an arbitrary setting in `.env` alone
+does not pass it into a container.
 
-Set variables in your shell or a `.env` file next to `compose.yaml`. Other backend
-settings (see the backend README) can be added under `backend.environment`.
+```bash
+docker compose ps
+docker compose logs -f backend
+docker compose down
+```
+
+The services have health checks, but a healthy backend does not mean all
+background predictions are complete. Replay can take several minutes while the
+API continues to serve games. If Python restarts, restart the backend too
+(`docker compose restart backend`) to republish snapshots and rebuild predictions.
+
+The [deployment runbook](docs/deployment.md), `compose.prod.yaml`, and `Caddyfile`
+document the former Azure VM setup. They are retained deployment instructions;
+they do not indicate an active hosted site.
+
+## Local development
+
+Requirements: JDK 17, Python 3.12 or newer, and Node.js 22.12 or newer with npm
+(Node.js 24 is used in CI). The backend includes a Maven wrapper.
+
+Start each service in a separate terminal, beginning with Python. Commands below
+start from the repository root; activate the Python environment using the
+appropriate command for your shell (the example uses macOS/Linux).
+
+**Prediction service — port 8000:**
+
+```bash
+cd prediction
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+uvicorn gamesense_prediction.main:app --port 8000
+```
+
+**Backend — port 8080:**
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+**Frontend — usually port 5173:**
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Its development proxy forwards `/api` to
+`http://localhost:8080`. Use one Python worker: published snapshots live in that
+process's memory. Restarting Python, including a development reload, requires
+restarting Java to publish its snapshots again.
+
+See the [frontend](frontend/README.md), [backend](backend/README.md), and
+[prediction service](prediction/README.md) READMEs for component-specific setup,
+configuration, and examples.
+
+### Startup and data availability
+
+The backend attempts the live feed, then loads the packaged
+`data/historical/Schedule-2025.json`. An unavailable live feed produces a warning
+and falls back to historical data; a missing or invalid historical dataset fails
+startup. Live-season snapshots are published to Python, scheduled predictions
+are queued, and completed-game replay runs in the background, newest season first.
+Snapshot publication failures are logged without stopping game browsing.
+
+The Games and Game History pages select the current football season using a July
+boundary. Historical fallback alone may therefore leave those pages empty even
+though 2025 games are available through the API. Custom predictions require a
+snapshot for the requested season; replay's as-of snapshots do not substitute for
+a published live-season snapshot.
+
+| Backend environment variable | Default | Purpose |
+| --- | --- | --- |
+| `GAMESENSE_INGESTION_ENABLED` | `true` | Load data and trigger startup publication, predictions, and replay |
+| `GAMESENSE_INGESTION_HISTORICAL_LOCATION` | `classpath:historical/Schedule-2025.json` | Override with `file:/absolute/path/Schedule.json` |
+| `PREDICTION_SNAPSHOT_PUBLISH_ENABLED` | `true` | Publish snapshots; required for replay |
+| `PREDICTION_ORCHESTRATION_ENABLED` | `true` | Enable prediction orchestration and the custom prediction endpoint |
+| `PREDICTION_STARTUP_ENABLED` | `true` | Predict scheduled live-season games in the background |
+| `PREDICTION_REPLAY_ENABLED` | `true` | Replay completed games using earlier weeks' results |
+
+See the [connectivity guide](docs/architecture/prediction-service-connectivity.md)
+for optional file-based snapshots and Java-to-Python smoke checks.
+
+## API overview
+
+| Service | Endpoint | Purpose |
+| --- | --- | --- |
+| Java | `GET /health` | Basic service health |
+| Java | `GET /api/games`, `GET /api/games/{gameId}` | Games with embedded teams and available prediction state/results |
+| Java | `GET /api/teams`, `GET /api/teams/{teamId}` | Canonical teams |
+| Java | `POST /api/predictions/custom` | Predictions for a supplied matchup |
+| Java | `GET /api/models/performance?season=2026` | Evaluated model accuracy for the requested season |
+| Python | `GET /health` | Basic service health |
+| Python | `POST /snapshots` | Validate and store an immutable snapshot |
+| Python | `POST /model-executions` | Execute a registered model against a snapshot |
+
+The frontend calls Java; Python is an internal service. Consult the
+[backend API documentation](backend/README.md#api) for filters, payloads, and errors,
+and [shared contracts](shared/README.md) for schemas and examples. Some shared
+contracts and architecture documents also describe planned features.
 
 ## Testing and code quality
 
-GitHub Actions runs Java, Python, frontend, shared-schema, and Markdown checks.
-The workflow includes JUnit, pytest, Vitest, Checkstyle, Spotless, Ruff, ESLint,
-Prettier, and a frontend production build. Shared-contract checks validate both
-schemas and example payloads.
+GitHub Actions runs Java tests with Checkstyle and Spotless, Python tests with Ruff,
+frontend tests with ESLint and Prettier, a frontend production build, shared-schema
+validation, and repository Markdown checks.
 
-Tests cover data mapping, input validation, orchestration outcomes, HTTP
-communication, prediction contracts, and model behavior. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for local check commands, branch conventions,
-and the review process.
+| Directory | Commands |
+| --- | --- |
+| `backend/` | `./mvnw verify` |
+| `prediction/` (activated environment) | `python -m pytest`, `python -m ruff check .`, `python -m ruff format --check .` |
+| `frontend/` | `npm test`, `npm run lint`, `npm run format:check`, `npm run build` |
+| Repository root | `python -m pip install -r shared/validation/requirements.txt`, then `python shared/validation/validate_schemas.py` |
+| Repository root (frontend dependencies installed) | `npm run lint:markdown --prefix frontend` |
 
-## Work still in progress
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch conventions and the review process.
 
-The next integration work includes populating the frontend with game data and
-prediction results, connecting application-facing APIs, and extending the local
-data flow into ongoing season-data management. Model evaluation, prediction
-aggregation, and persistent application storage are not completed by the current
-execution framework. Architecture documents include proposed features as well
-as implemented components.
+## Current limitations
+
+- Data, snapshots, and predictions are stored in memory and rebuilt on restart.
+  There is no scheduled feed refresh or persistent application storage.
+- Teams, Standings, Settings, game recaps, and richer browsing controls such as
+  search and pagination remain unfinished. Team imagery uses placeholders.
+- The source provides game dates without reliable kickoff times; ingestion uses
+  noon UTC as a placeholder timestamp.
+- Early-season replay can lack enough team history. Missing snapshots or model
+  failures can also leave predictions unavailable; partial results are supported.
+- Replay evaluates results retrospectively using earlier-week data and is labeled
+  accordingly. Model calibration and broader evaluation remain further work.
+- The site is not currently hosted; the supported way to try this checkout is local
+  execution.
 
 ## Documentation
 
@@ -188,5 +276,7 @@ as implemented components.
 - [Domain model](docs/architecture/domain-model.md): shared entities and relationships.
 - [Shared contracts](shared/README.md): schemas, examples, and validation.
 - [Model development](docs/architecture/prediction-model-development.md): adapter and runner integration.
+- [Season replay](docs/architecture/season-replay.md): historical prediction flow and provenance.
+- [Backtesting](docs/architecture/backtesting.md): offline evaluation and metrics.
 - [Code standards](docs/standards/README.md): language conventions and quality tooling.
 - [Decision records](docs/decisions/README.md): documented architectural choices.
